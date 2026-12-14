@@ -79,3 +79,14 @@ test('closed rings and independent producer net-area evidence are respected', ()
   assert.ok(Math.abs(area(output.objects[0].triangles)-64) < 1e-9);
   assert.throws(() => prepareScene(scene([surface(outer, {holes, net_area_m2: 99})])), /area/i);
 });
+test('current Core facade and context scene prepares with producer net areas', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const input = JSON.parse(await readFile(new URL('./fixtures/core-facade-scene.json', import.meta.url), 'utf8'));
+  const output = prepareScene(input);
+  const kinds = new Set(output.objects.map(object => object.kind));
+  for (const kind of ['surface', 'opening', 'reveal', 'overhang', 'context']) assert.ok(kinds.has(kind), kind);
+  for (const object of output.objects) {
+    assert.ok(object.triangles.length > 0, object.id);
+    if (object.net_area_m2 !== undefined) assert.ok(Math.abs(area(object.triangles) - object.net_area_m2) < 1e-6, object.id);
+  }
+});

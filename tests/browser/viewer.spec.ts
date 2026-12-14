@@ -63,6 +63,28 @@ test('Core-generated draft payload is consumed unchanged by the browser package'
   await page.evaluate(() => (window as any).viewer.dispose());
 });
 
+test('current Core facade and context scene renders, picks and filters', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  const scene = await page.evaluate(async () => {
+    const value = await fetch('/tests/fixtures/core-facade-scene.json').then(response => response.json());
+    (window as any).create(value);
+    return value;
+  });
+  await expect(page.locator('#viewer #status')).toContainText(`${scene.objects.length} geometry objects`);
+  await expect(page.locator('#viewer #fit-context')).toBeEnabled();
+  const opening = scene.objects.find((object: any) => object.kind === 'opening');
+  await page.evaluate(id => (window as any).viewer.setSelection(id), opening.id);
+  await expect(page.locator('#viewer #details')).toContainText(opening.name);
+  await page.locator('#viewer #reveals').uncheck();
+  await page.locator('#viewer #overhangs').uncheck();
+  await page.screenshot({path: 'test-results/core-facade.png'});
+  await page.evaluate(() => (window as any).viewer.dispose());
+  expect(errors).toEqual([]);
+});
+
 test('duplicate labels select their distinct IDs', async ({page}) => {
   await page.goto('/tests/browser.html');
   await page.waitForFunction(() => (window as any).ready);

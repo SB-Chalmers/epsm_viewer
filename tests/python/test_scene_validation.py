@@ -1,6 +1,7 @@
 """Display rejects malformed transport values before touching output paths."""
 
 import json
+from pathlib import Path
 
 import pytest
 from epsm_viewer import scene_widget, write_scene
@@ -160,3 +161,12 @@ def test_widget_has_independent_state_and_validates_replacement_scene():
     finally:
         first.close()
         second.close()
+
+
+def test_current_core_facade_scene_is_accepted_by_display_helpers(tmp_path):
+    fixtures = Path(__file__).parents[1] / "fixtures"
+    data = json.loads((fixtures / "core-facade-scene.json").read_text(encoding="utf-8"))
+    widget = scene_widget(data)
+    assert widget.scene == data
+    directory = write_scene(data, tmp_path / "facade")
+    assert json.loads((directory / "model.json").read_text(encoding="utf-8")) == data
