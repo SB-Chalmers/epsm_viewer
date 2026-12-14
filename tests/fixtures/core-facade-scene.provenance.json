@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "producer": "epsm_core",
+  "version": "0.11.0",
+  "revision": "1e8757a",
+  "branch": "dev",
+  "source": "Editable install of the Core dev branch with epsm_data dev, 14 December 2026",
+  "public_operations": [
+    "Footprint.rectangle(12, 8)",
+    "GeometrySpec.from_footprint(..., storeys=2, storey_height_m=3)",
+    "FacadeSpec(default_wwr=0.3, glazing=GlazingSpec(u_value_w_m2k=1.2, solar_heat_gain_coefficient=0.5), reveal_depth_m=0.2, overhang=OverhangSpec(depth_m=0.6))",
+    "synthetic_context(geometry, preset='rural')",
+    "GeometrySpec.scene(facade=..., context=...)"
+  ],
+  "assumptions": "Synthetic 12 m by 8 m rectangular footprint, two 3 m storeys, 30% glazing with 0.2 m reveals and 0.6 m overhangs, and rural synthetic neighbours. Geometry-only inspection evidence; no weather, materials or engine.",
+  "schema": "Core 0.11.0 scene_schema() is identical to core-scene.schema.json (Core 0.8.0).",
+  "artifacts": {
+    "core-facade-scene.json": {
+      "sha256": "ea72b8536f7cbb9a7efe6ff0f513ce549c63100bf4d6a6414f4ab617504ce28b"
+    }
+  }
+}
