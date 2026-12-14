@@ -12,7 +12,7 @@
  * Date created: 2026-09-06 (documentation-header creation; not original file creation)
  * Date modified: 2026-12-14
  * Changelog:
- *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand.
+ *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand; pick with a BVH.
  *   2026-09-11 - Correct the shared renderer filename in the documentation header.
  *   2026-09-06 - Document scene setup, transforms, controls and inspection helpers.
  */
@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MeshBVH } from 'three-mesh-bvh';
 import type {FootprintGeometry, RenderObject, RenderScene, Vec2, Vec3} from './types.js';
 type Control = HTMLElement & {value: string; checked: boolean; disabled: boolean; min: string; max: string};
 type Batch = THREE.BatchedMesh & {material: THREE.MeshStandardMaterial};
@@ -493,15 +494,49 @@ try {
       select(item);
   };
   // 8. Pick only visible, unclipped objects; GPU clipping alone does not constrain raycasting.
-  // Batch raycasts skip hidden instances and report the instance as batchId.
+  // One bounding volume hierarchy over every triangle answers a ray in well under a
+  // millisecond at any scene size. It is built on the first click and kept, since
+  // geometry never changes; filters are applied to its hits.
   const ray = new THREE.Raycaster();
-  const instances = batches.map(batch => drawn.filter(item => item.batch === batch));
+  let picking: {bvh: MeshBVH; owner: Int32Array} | undefined;
+  /**
+   * Build the picking hierarchy and the triangle-to-object lookup once.
+   * @returns {{bvh: MeshBVH, owner: Int32Array}} owner[t] is the drawn index of triangle t.
+   * @example pickIndex().bvh.raycast(ray.ray, THREE.DoubleSide);
+   */
+  function pickIndex() {
+    if (picking)
+      return picking;
+    const triangles = drawn.reduce((sum, item) => sum + item.object.triangles.length / 9, 0);
+    const positions = new Float32Array(triangles * 9), owner = new Int32Array(triangles);
+    let t = 0;
+    drawn.forEach((item, index) => {
+      positions.set(item.object.triangles, t * 9);
+      owner.fill(index, t, t += item.object.triangles.length / 9);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    picking = {bvh: new MeshBVH(geometry), owner};
+    return picking;
+  }
   renderer.domElement.addEventListener('click', event => {
+    if (!drawn.length)
+      return;
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX - r.left) / r.width * 2 - 1, -(event.clientY - r.top) / r.height * 2 + 1), camera);
-    const hit = ray.intersectObjects(batches, false).find(h => h.object === batches[CONTEXT] || !renderer.localClippingEnabled || h.point.z <= plane.constant);
-    if (hit?.batchId !== undefined)
-      select(instances[batches.indexOf(hit.object as Batch)][hit.batchId]);
+    const {bvh, owner} = pickIndex();
+    let best: Drawn | undefined, nearest = Infinity;
+    for (const hit of bvh.raycast(ray.ray, THREE.DoubleSide)) {
+      // The hierarchy reorders its own index; vertex a still identifies the source triangle.
+      const item = drawn[owner[Math.floor(hit.face!.a / 3)]];
+      if (hit.distance < nearest && item.batch.getVisibleAt(item.instance)
+          && (item.object.kind === 'context' || !renderer.localClippingEnabled || hit.point.z <= plane.constant)) {
+        best = item;
+        nearest = hit.distance;
+      }
+    }
+    if (best)
+      select(best);
   });
   // 9. Display source diagnostics and assumptions without interpreting a preview as simulation success.
   $('mass').textContent = Object.keys(data.internal_mass).length ? JSON.stringify(data.internal_mass, null, 2) : 'No InternalMass objects.';

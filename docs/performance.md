@@ -30,6 +30,9 @@ the scene in [`tests/benchmark.html`](../tests/benchmark.html) and reports:
 | `idleFramesPerSecond` | Frames drawn during one second with no input |
 | `pickMs` | Time from a click to the selection callback |
 
+`pickMs` is the median of the clicks that hit a building. The first click also
+builds the picking hierarchy, about 115 ms in Node.js for 200,000 triangles.
+
 The browser tests run Chromium with SwiftShader, a software renderer, so
 `frameMs` is much slower than on a real GPU. Use it to compare builds on the
 same machine. Draw calls and idle frames do not depend on the machine.
@@ -58,3 +61,4 @@ Same machine and settings as the baseline, 1,000 buildings unless noted.
 | Baseline | 3,883 | 120,003 | 2,334 | 1 | 31 |
 | Shared batches and merged edges (#7) | 1,822 | 6 | 493 | 3 | 18 |
 | Render on demand (#8) | 1,755 | 6 | 489 | 0 | 18 |
+| Picking with a BVH (#9) | 1,542 | 6 | 468 | 0 | 5 |

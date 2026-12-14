@@ -8,7 +8,8 @@ await checkVersion(root);
 const assets = root + 'python/epsm_viewer/assets/';
 await mkdir(assets, {recursive: true});
 const upstreamLicense = await readFile(root + 'node_modules/three/LICENSE', 'utf8');
-const banner = '/* Three.js and OrbitControls license:\n' + upstreamLicense + '\n*/';
+const bvhLicense = await readFile(root + 'node_modules/three-mesh-bvh/LICENSE', 'utf8');
+const banner = '/* Three.js and OrbitControls license:\n' + upstreamLicense + '\n\nthree-mesh-bvh license:\n' + bvhLicense + '\n*/';
 await build({entryPoints: [root + 'src/index.ts'], bundle: true, format: 'esm',
   outfile: root + 'dist/viewer.bundle.js', minify: true, banner: {js: banner}, target: 'es2022'});
 for (const entry of ['browser', 'widget']) {
@@ -19,9 +20,10 @@ const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 await writeFile(assets + 'index.html', html);
 await copyFile(root + 'LICENSE', assets + 'LICENSE');
 await writeFile(assets + 'THREE_LICENSE', upstreamLicense);
+await writeFile(assets + 'THREE_MESH_BVH_LICENSE', bvhLicense);
 await copyFile(root + 'THIRD_PARTY_NOTICES.md', assets + 'THIRD_PARTY_NOTICES.md');
 // Standalone assets are also usable from the npm tarball without Python.
 await mkdir(root + 'dist/standalone', {recursive: true});
-for (const name of ['browser.js', 'widget.js', 'index.html', 'LICENSE', 'THREE_LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+for (const name of ['browser.js', 'widget.js', 'index.html', 'LICENSE', 'THREE_LICENSE', 'THREE_MESH_BVH_LICENSE', 'THIRD_PARTY_NOTICES.md']) {
   await copyFile(assets + name, root + 'dist/standalone/' + name);
 }
