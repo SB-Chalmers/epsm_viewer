@@ -5,6 +5,9 @@ Pull requests into `dev` or `main` run one `ci` job on Python 3.13
 necessary dependencies; it does not certify the entire EPSM ecosystem.
 The executable commands are in [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 
+Release verification includes the browser tests, among them the
+1,000-building [performance budget](performance.md) (about one minute).
+
 Run **Release verification** explicitly before tagging or publishing a release,
 and when a change needs the full engine, database, browser or installed-package
 checks. Select one exact dependency cohort and keep that selection through the
