@@ -16,6 +16,7 @@ ASSETS = (
     "index.html",
     "LICENSE",
     "THREE_LICENSE",
+    "THREE_MESH_BVH_LICENSE",
     "THIRD_PARTY_NOTICES.md",
 )
 
@@ -69,4 +70,5 @@ def test_installed_version_resources_and_licenses():
     for name in ASSETS:
         assert (assets / name).read_bytes(), name
     assert "Permission is hereby granted" in (assets / "THREE_LICENSE").read_text()
+    assert "Permission is hereby granted" in (assets / "THREE_MESH_BVH_LICENSE").read_text()
     assert "MIT" in (assets / "THIRD_PARTY_NOTICES.md").read_text()

@@ -16,6 +16,7 @@ ASSETS = (
     "index.html",
     "LICENSE",
     "THREE_LICENSE",
+    "THREE_MESH_BVH_LICENSE",
     "THIRD_PARTY_NOTICES.md",
 )
 
