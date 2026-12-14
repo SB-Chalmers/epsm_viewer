@@ -65,3 +65,35 @@ def test_widget_syncs_packed_scene_and_keeps_scene_in_kernel():
     widget.scene = {**scene, "objects": scene["objects"][:3]}
     assert len(widget._scene_meta["objects"]) == 3
     widget.close()
+
+
+def test_widget_methods_match_the_browser_scene_api():
+    import pytest
+    from epsm_viewer import scene_widget
+
+    scene = validate_scene(json.loads((FIXTURES / "core-facade-scene.json").read_text()))
+    first, second = scene["objects"][0]["id"], scene["objects"][1]["id"]
+    widget = scene_widget(scene)
+    sent = []
+    widget.send = sent.append
+    widget.select(first)
+    assert widget.selected_surface == first
+    widget.select(None)
+    assert widget.selected_surface == ""
+    with pytest.raises(KeyError):
+        widget.select("missing")
+    widget.colour_by({first: "#d7301f", second: "#FFF"})
+    assert widget.colours == {first: "#d7301f", second: "#FFF"}
+    with pytest.raises(ValueError):
+        widget.colour_by({first: "red"})
+    with pytest.raises(KeyError):
+        widget.colour_by({"missing": "#000000"})
+    assert widget.colours == {first: "#d7301f", second: "#FFF"}
+    widget.select(second)
+    widget.scene = {**scene, "objects": [obj for obj in scene["objects"] if obj["id"] != second]}
+    assert widget.colours == {first: "#d7301f"} and widget.selected_surface == ""
+    widget.colour_by(None)
+    assert widget.colours == {}
+    widget.fit(include_context=True)
+    assert sent == [{"type": "fit", "include_context": True}]
+    widget.close()

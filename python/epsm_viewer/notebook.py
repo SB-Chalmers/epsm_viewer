@@ -9,10 +9,13 @@
 # Date modified: 2026-12-14
 """Optional widget display; no notebook dependency or asset read occurs on import."""
 
+import re
 from pathlib import Path
 
 from .scene import validate_scene
 from .transfer import encode_scene
+
+_HEX = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 
 
 def _widget_type():
@@ -24,10 +27,12 @@ def _widget_type():
         raise ImportError("Install epsm_viewer[notebook] to display embedded 3D scenes") from error
 
     class SceneWidget(anywidget.AnyWidget):
-        """Independent widget state; selection is synchronized with its frontend.
+        """Notebook host for the shared viewer scene API.
 
         ``scene`` stays in the kernel. The frontend receives it packed by
-        ``encode_scene``: JSON metadata plus binary coordinate buffers.
+        ``encode_scene``: JSON metadata plus binary coordinate buffers. The
+        methods mirror the browser ``ViewerHandle``: ``select``, ``colour_by``
+        and ``fit``; assigning ``scene`` is ``setScene``.
         """
 
         _esm = Path(__file__).with_name("assets") / "widget.js"
@@ -38,10 +43,50 @@ def _widget_type():
         _scene_rings = traitlets.Bytes(b"").tag(sync=True)
         height = traitlets.Int(600, min=200, max=4000).tag(sync=True)
         selected_surface = traitlets.Unicode("").tag(sync=True)
+        colours = traitlets.Dict().tag(sync=True)
 
         @traitlets.validate("scene")
         def _validate_scene(self, proposal):
             return validate_scene(proposal["value"])
+
+        def _ids(self):
+            return {obj["id"] for obj in self.scene.get("objects", [])}
+
+        @traitlets.validate("colours")
+        def _validate_colours(self, proposal):
+            colours = dict(proposal["value"])
+            ids = self._ids()
+            for key, colour in colours.items():
+                if key not in ids:
+                    raise KeyError(f"Unknown scene object {key}")
+                if not isinstance(colour, str) or not _HEX.fullmatch(colour):
+                    raise ValueError(f"Colour for {key} must be a hex string such as '#d7301f'")
+            return colours
+
+        def select(self, object_id):
+            """Select one object by ID, or clear the selection with None.
+
+            Raises
+            ------
+            KeyError
+                The ID is not in the current scene.
+            """
+            if object_id is not None and object_id not in self._ids():
+                raise KeyError(f"Unknown scene object {object_id}")
+            self.selected_surface = object_id or ""
+
+        def colour_by(self, colours):
+            """Colour objects by ID with hex colours such as ``'#d7301f'``.
+
+            Objects not listed keep their default colour; None restores every
+            default. Unknown IDs raise KeyError and malformed colours ValueError,
+            before anything changes.
+            """
+            self.colours = {} if colours is None else colours
+
+        def fit(self, include_context=False):
+            """Fit the camera to the building, or also to its context."""
+            self.send({"type": "fit", "include_context": bool(include_context)})
 
         @traitlets.observe("scene")
         def _pack_scene(self, change):
@@ -51,6 +96,11 @@ def _widget_type():
                 self._scene_meta = packed["meta"]
                 self._scene_coordinates = packed["coordinates"]
                 self._scene_rings = packed["rings"]
+                # Colours and selection for removed objects are dropped, as in the browser.
+                ids = self._ids()
+                self.colours = {key: value for key, value in self.colours.items() if key in ids}
+                if self.selected_surface not in ids:
+                    self.selected_surface = ""
 
     return SceneWidget
 
@@ -69,8 +119,9 @@ def scene_widget(scene, *, height=600):
     Returns
     -------
     anywidget.AnyWidget
-        Scene, height and selected_surface traits are synchronized with the
-        frontend. Close the widget to release frontend resources.
+        Scene, height, selected_surface and colours are synchronized with the
+        frontend. ``select``, ``colour_by`` and ``fit`` match the browser
+        ViewerHandle. Close the widget to release frontend resources.
 
     Raises
     ------
@@ -92,6 +143,9 @@ def scene_widget(scene, *, height=600):
 
         widget = scene_widget(scene, height=500)
         display(widget)
+        widget.colour_by({scene["objects"][0]["id"]: "#d7301f"})
+        widget.select(scene["objects"][0]["id"])
+        widget.fit(include_context=True)
         widget.close()
     """
     data = validate_scene(scene)

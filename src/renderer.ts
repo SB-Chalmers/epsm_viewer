@@ -12,7 +12,8 @@
  * Date created: 2026-09-06 (documentation-header creation; not original file creation)
  * Date modified: 2026-12-14
  * Changelog:
- *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand; pick with a BVH.
+ *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand; pick with a BVH;
+ *                colour objects; keep the camera view across scenes.
  *   2026-09-11 - Correct the shared renderer filename in the documentation header.
  *   2026-09-06 - Document scene setup, transforms, controls and inspection helpers.
  */
@@ -55,7 +56,19 @@ function baseColor(o: RenderObject): number {
   return o.epjson.surface_type === 'Roof' ? 8625576 : 14800315;
 }
 
-export function mountRenderer(root: ShadowRoot, data: RenderScene, onSelect: (id: string) => void) {
+/** Camera position and orbit target, in scene metres. */
+export interface View {position: Vec3; target: Vec3}
+
+/**
+ * Draw a prepared scene into a shadow root that already holds the controls template.
+ * @param root Shadow root with the bundled template.
+ * @param data Prepared scene with drawing triangles.
+ * @param onSelect Called with an object ID when the user picks an object.
+ * @param view Camera to start from, such as the view of the scene this one replaces.
+ * Without it the camera fits the building, or the context when there is any.
+ * @returns Handle used by mountViewer; see ViewerHandle for the public methods.
+ */
+export function mountRenderer(root: ShadowRoot, data: RenderScene, onSelect: (id: string) => void, view?: View) {
 /**
  * Look up a required viewer control by its stable HTML ID.
  * @param {string} id ID defined by the bundled template.
@@ -69,6 +82,8 @@ const $ = (id: string) => {
 };
 let setSelection: (id: string | null) => void = () => {};
 let fitView: (includeContext?: boolean) => void = () => {};
+let colourBy: (colours: Readonly<Record<string, string>> | null) => void = () => {};
+let getView: () => View = () => ({position: [0, 0, 0], target: [0, 0, 0]});
 let dispose = () => {};
 try {
   // 2. Establish a metric +Z-up scene and a bounded pixel ratio for predictable rendering cost.
@@ -442,7 +457,7 @@ try {
    * @example highlight(byId.get('wall'));
    */
   function highlight(item: Drawn | undefined) {
-    if (highlighted)
+    if (highlighted && highlighted !== item)
       highlighted.batch.setColorAt(highlighted.instance, highlighted.color);
     highlighted = item;
     if (item)
@@ -488,6 +503,15 @@ try {
     else {highlight(undefined); $('objects').value = ''; $('details').textContent = 'Select a surface to inspect its identity and construction.';}
   };
   fitView = includeContext => fit(includeContext ? contextBox : box);
+  colourBy = colours => {
+    for (const item of drawn) {
+      const colour = colours?.[item.object.id];
+      item.color.set(colour === undefined ? baseColor(item.object) : colour);
+      item.batch.setColorAt(item.instance, item.color);
+    }
+    highlight(highlighted);
+  };
+  getView = () => ({position: camera.position.toArray() as Vec3, target: controls.target.toArray() as Vec3});
   $('objects').onchange = () => {
     const item = byId.get($('objects').value);
     if (item)
@@ -571,12 +595,24 @@ try {
   resizeObserver = observer;
   resize();
   // 10. Draw only when something changes; see requestRender.
-  fit(hasContext ? contextBox : box);
+  if (view) {
+    camera.position.fromArray(view.position);
+    controls.target.fromArray(view.target);
+    const distance = camera.position.distanceTo(controls.target);
+    camera.near = Math.max(distance / 10000, 1e-3);
+    camera.far = Math.max(distance, contextBox.getSize(new THREE.Vector3()).length()) * 100;
+    camera.updateProjectionMatrix();
+    controls.update();
+    requestRender();
+  } else {
+    fit(hasContext ? contextBox : box);
+  }
 } catch (error) {
   // NOTE: Retain a visible failure message when loading or rendering cannot complete.
   dispose();
   throw error;
 }
 
-return {dispose, select: (id: string | null) => setSelection(id), fit: (includeContext = false) => fitView(includeContext)};
+return {dispose, select: (id: string | null) => setSelection(id), fit: (includeContext = false) => fitView(includeContext),
+  colourBy: (colours: Readonly<Record<string, string>> | null) => colourBy(colours), view: () => getView()};
 }
