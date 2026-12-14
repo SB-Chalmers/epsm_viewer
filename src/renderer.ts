@@ -12,7 +12,7 @@
  * Date created: 2026-09-06 (documentation-header creation; not original file creation)
  * Date modified: 2026-12-14
  * Changelog:
- *   2026-12-14 - Draw objects in three shared batches with merged edges.
+ *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand.
  *   2026-09-11 - Correct the shared renderer filename in the documentation header.
  *   2026-09-06 - Document scene setup, transforms, controls and inspection helpers.
  */
@@ -76,9 +76,11 @@ try {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   let orbit: OrbitControls | undefined;
   let resizeObserver: ResizeObserver | undefined;
+  let frame = 0;
   dispose = () => {
     resizeObserver?.disconnect();
-    renderer.setAnimationLoop(null);
+    cancelAnimationFrame(frame);
+    frame = -1;
     orbit?.dispose();
     scene.traverse(object => {
       if (object instanceof THREE.BatchedMesh) object.dispose();
@@ -98,6 +100,23 @@ try {
   const controls = new OrbitControls(camera, renderer.domElement);
   orbit = controls;
   controls.enableDamping = true;
+  /**
+   * Draw one frame at the next animation frame, unless one is already queued.
+   * @returns {void} Called after any change to the camera, scene, selection or size.
+   * @example requestRender(); // After changing a material.
+   * @note While damping is still moving the camera, controls.update dispatches a
+   * change event that queues the next frame. A still view draws nothing.
+   */
+  const requestRender = () => {
+    if (frame)
+      return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  };
+  controls.addEventListener('change', requestRender);
   scene.add(new THREE.HemisphereLight(16777215, 7832972, 2));
   const light = new THREE.DirectionalLight(16777215, 2);
   light.position.set(40, -30, 70);
@@ -239,6 +258,7 @@ try {
     camera.far = Math.max(distance, contextBox.getSize(new THREE.Vector3()).length()) * 100;
     camera.updateProjectionMatrix();
     controls.update();
+    requestRender();
   }
   const hasContext = sizes[CONTEXT].instances > 0;
   $('reset').onclick = () => fit(box);
@@ -399,6 +419,7 @@ try {
       showNormals();
     normalGroup.visible = $('normals').checked;
     footprints.visible = $('footprints').checked;
+    requestRender();
   }
   // 7. Route control changes through one visibility update to keep filters consistent.
   for (const id of [
@@ -425,6 +446,7 @@ try {
     highlighted = item;
     if (item)
       item.batch.setColorAt(item.instance, item.color.clone().add(HIGHLIGHT));
+    requestRender();
   }
   /**
    * Highlight an object and display its original geometry and construction evidence.
@@ -507,17 +529,14 @@ try {
     renderer.setSize(rect.width, rect.height);
     camera.aspect = rect.width / rect.height;
     camera.updateProjectionMatrix();
+    requestRender();
   };
   const observer = new ResizeObserver(resize);
   observer.observe($('scene'));
   resizeObserver = observer;
   resize();
+  // 10. Draw only when something changes; see requestRender.
   fit(hasContext ? contextBox : box);
-  // 10. Advance orbit damping before rendering each frame; geometry remains unchanged.
-  renderer.setAnimationLoop(() => {
-    controls.update();
-    renderer.render(scene, camera);
-  });
 } catch (error) {
   // NOTE: Retain a visible failure message when loading or rendering cannot complete.
   dispose();

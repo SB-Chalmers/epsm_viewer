@@ -45,8 +45,9 @@ with SwiftShader, at 1280 × 720:
 | 1,000 | 40,000 | 3,883 | 120,003 | 2,334 | 1 | 31 |
 
 In the baseline each surface had its own mesh, material and edge object, so
-draw calls grew by three per object. The viewer redraws every frame even when nothing
-changes, which keeps the CPU busy while idle.
+draw calls grew by three per object. The viewer also redrew every frame when
+nothing changed, which kept the CPU busy while idle. It now draws a frame only
+after a camera, filter, selection or size change, and while orbit damping settles.
 
 ## Results
 
@@ -56,3 +57,4 @@ Same machine and settings as the baseline, 1,000 buildings unless noted.
 | --- | --- | --- | --- | --- | --- |
 | Baseline | 3,883 | 120,003 | 2,334 | 1 | 31 |
 | Shared batches and merged edges (#7) | 1,822 | 6 | 493 | 3 | 18 |
+| Render on demand (#8) | 1,755 | 6 | 489 | 0 | 18 |

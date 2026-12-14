@@ -119,6 +119,38 @@ test('clicking picks visible building surfaces and skips hidden or cut-away ones
   await page.evaluate(() => (window as any).viewer.dispose());
 });
 
+test('a still view draws nothing until the camera, filters or selection change', async ({page}) => {
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(scene => {
+    (window as any).draws = 0;
+    const proto = WebGL2RenderingContext.prototype as any;
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      const original = proto[name];
+      proto[name] = function (...args: unknown[]) {(window as any).draws++; return original.apply(this, args);};
+    }
+    (window as any).create(scene);
+  }, sample());
+  const drawsAfter = async (action: () => Promise<unknown>) => {
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {(window as any).draws = 0;});
+    await action();
+    await page.waitForTimeout(300);
+    return page.evaluate(() => (window as any).draws);
+  };
+  expect(await page.evaluate(() => (window as any).draws)).toBeGreaterThan(0);
+  expect(await drawsAfter(() => page.waitForTimeout(700))).toBe(0);
+  expect(await drawsAfter(() => page.locator('#viewer #roofs').uncheck())).toBeGreaterThan(0);
+  expect(await drawsAfter(() => page.evaluate(() => (window as any).viewer.setSelection('wall')))).toBeGreaterThan(0);
+  const box = (await page.locator('#viewer canvas').boundingBox())!;
+  expect(await drawsAfter(async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -100);
+  })).toBeGreaterThan(0);
+  expect(await drawsAfter(() => page.waitForTimeout(700))).toBe(0);
+  await page.evaluate(() => (window as any).viewer.dispose());
+});
+
 test('duplicate labels select their distinct IDs', async ({page}) => {
   await page.goto('/tests/browser.html');
   await page.waitForFunction(() => (window as any).ready);
