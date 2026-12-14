@@ -151,7 +151,8 @@ def test_widget_has_independent_state_and_validates_replacement_scene():
         assert second.selected_surface == ""
         supplied["report"]["caller_edit"] = True
         assert "caller_edit" not in first.scene["report"]
-        assert first.traits()["scene"].metadata["sync"]
+        assert "sync" not in first.traits()["scene"].metadata
+        assert first.traits()["_scene_coordinates"].metadata["sync"]
         assert first.traits()["height"].metadata["sync"]
         assert first.traits()["selected_surface"].metadata["sync"]
         assert json.loads(json.dumps(first.scene, allow_nan=False)) == scene()

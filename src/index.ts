@@ -4,6 +4,8 @@ import {mountRenderer} from './renderer.js';
 import {template} from './template.js';
 import type {RenderObject, Scene, Selection, ViewerHandle, ViewerOptions} from './types.js';
 export {prepareScene, validateScene} from './geometry.js';
+export {packScene, unpackScene, BINARY_FORMAT} from './transfer.js';
+export type {PackedScene} from './transfer.js';
 export type {Scene, SceneObject, Selection, ViewerHandle, ViewerOptions, Vec3} from './types.js';
 
 /**

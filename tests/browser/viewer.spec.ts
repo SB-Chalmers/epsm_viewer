@@ -191,7 +191,14 @@ test('notebook model batch updates retain requested selection and resize cleanly
   await page.waitForFunction(() => (window as any).ready);
   await page.evaluate(async scene => {
     const {render} = await import('/dist/standalone/widget.js');
-    const values: Record<string,any> = {scene, height: 500, selected_surface: 'wall'};
+    const {packScene} = await import('/dist/viewer.bundle.js');
+    // The kernel sends the scene packed, as epsm_viewer.transfer.encode_scene does.
+    const traits = (value: any) => {
+      const packed = packScene(value);
+      return {_scene_format: packed.format, _scene_meta: packed.meta,
+        _scene_coordinates: packed.coordinates, _scene_rings: packed.rings};
+    };
+    const values: Record<string,any> = {...traits(scene), height: 500, selected_surface: 'wall'};
     const listeners = new Map<string,Set<() => void>>();
     const model = {
       get: (name: string) => values[name],
@@ -201,12 +208,12 @@ test('notebook model batch updates retain requested selection and resize cleanly
       off(name: string,callback: () => void) {listeners.get(name)?.delete(callback);}
     };
     const cleanup = render({model,el: document.getElementById('viewer')!});
-    (window as any).widgetFixture = {model,values,listeners,cleanup,
+    (window as any).widgetFixture = {model,values,listeners,cleanup,traits,
       batch(changes: Record<string,any>) {Object.assign(values,changes); for(const key of Object.keys(changes)) for(const callback of listeners.get('change:'+key) ?? []) callback();}};
   }, sample());
   await expect(page.locator('#viewer #objects')).toHaveValue('wall');
   const next = sample(); next.objects[0].id = 'new-wall';
-  await page.evaluate(scene => (window as any).widgetFixture.batch({scene,selected_surface:'new-wall'}),next);
+  await page.evaluate(scene => (window as any).widgetFixture.batch({...(window as any).widgetFixture.traits(scene),selected_surface:'new-wall'}),next);
   expect(await page.evaluate(() => (window as any).widgetFixture.values.selected_surface)).toBe('new-wall');
   await expect(page.locator('#viewer #objects')).toHaveValue('new-wall');
   await page.evaluate(() => (window as any).widgetFixture.model.set('height',450));
