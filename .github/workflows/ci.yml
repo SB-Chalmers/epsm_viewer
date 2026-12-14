@@ -33,3 +33,7 @@ jobs:
         python -m pip install 'setuptools>=77' wheel build pytest '.[notebook]'
         python -m pytest -q tests/python
         python -m build --wheel
+  artefacts:
+    uses: SB-Chalmers/epsm_development/.github/workflows/artefact-check.yml@dev
+    with:
+      handbook-ref: dev

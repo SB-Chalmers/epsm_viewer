@@ -1,7 +1,8 @@
 # Continuous integration
 
 Pull requests into `dev` or `main` run one `ci` job on Python 3.13
-(Node.js 22 for JavaScript). The development job checks this package and its
+(Node.js 22 for JavaScript), and the shared `artefacts` job from the handbook,
+which fails on files or wording meant for coding tools. The development job checks this package and its
 necessary dependencies; it does not certify the entire EPSM ecosystem.
 The executable commands are in [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 

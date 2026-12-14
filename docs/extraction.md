@@ -32,7 +32,7 @@ The scene schema and synthetic fixture were exported through an installed Core
 `b197e092eb0423de5a9547873a0f596493ab7536` (`v0.8.0`). The
 [provenance record](../tests/fixtures/core-scene.provenance.json) records the
 public operations, synthetic inputs and captured artifact hashes. This establishes
-the stated geometry display handoff, not scientific model accuracy. Core 0.11.0 (dev
+the stated scene contract between Core and the viewer, not scientific model accuracy. Core 0.11.0 (dev
 `1e8757a`, December 2026) exports the same `scene_schema()`. Its geometry,
 facade and context output, with openings, reveals, overhangs and synthetic
 neighbours, is kept as a second fixture with its own
@@ -49,7 +49,4 @@ prepared browser/widget resources and never calls Node. TypeScript public types
 describe the neutral scene; they do not
 copy the Core Building model or its scientific validation rules.
 
-The private GitHub repository has `main` and `dev` initialized from the unchanged
-extraction baseline. The 0.1.0 candidate still requires PR checks and coordinated
-publication. See [release preparation](release.md) for private artifact installation
-and remaining release gates.
+See [building and installing artifacts](release.md) for packaging and releases.

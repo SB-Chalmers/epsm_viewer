@@ -15,9 +15,9 @@ and jobs. This package does not query databases, choose assumptions or simulate.
 ## Browser use
 
 The npm package exports TypeScript declarations and ESM modules. Install a built
-tarball with `npm install ./epsm_viewer-0.1.0.tgz`. Distribution uses private
-GitHub artifacts; see [artifact installation](../docs/release.md). Three.js 0.180.0
-is the declared rendering dependency.
+tarball with `npm install ./epsm_viewer-0.1.0.tgz`. Tarballs are attached to
+GitHub releases; see [building and installing artifacts](release.md). Three.js
+0.180.0 and three-mesh-bvh 0.10.1 are its runtime dependencies.
 
 ```ts
 import {mountViewer, type Scene} from 'epsm_viewer';
@@ -138,10 +138,11 @@ and wheel after preparing those assets. The Python build backend checks the
 version and resources and never invokes Node. The source archive includes the
 prepared assets so its wheel can be rebuilt without Node.
 
-CI builds JavaScript and runs the actual browser and npm consumer checks once.
-Python 3.11 and 3.13 each test the installed wheel, including bundled resources
-and notices. Clean source-archive rebuild and distribution inspection are release
-gates. See the [private release preparation](../docs/release.md) for artifact commands.
+Release verification builds JavaScript once and runs the browser tests, the
+performance budget and an npm consumer check. Python 3.11 and 3.13 each test the
+installed wheel, including bundled resources and notices. See
+[continuous integration](ci.md) and
+[building and installing artifacts](release.md).
 
 The tests cover opening area, concave/courtyard geometry, scene validity,
 selection, isolated instances, replacement and disposal, bundle access and
