@@ -9,6 +9,7 @@
 # Date modified: 2026-12-14
 """Optional widget display; no notebook dependency or asset read occurs on import."""
 
+import math
 import re
 from pathlib import Path
 
@@ -31,8 +32,8 @@ def _widget_type():
 
         ``scene`` stays in the kernel. The frontend receives it packed by
         ``encode_scene``: JSON metadata plus binary coordinate buffers. The
-        methods mirror the browser ``ViewerHandle``: ``select``, ``colour_by``
-        and ``fit``; assigning ``scene`` is ``setScene``.
+        methods mirror the browser ``ViewerHandle``: ``select``, ``colour_by``,
+        ``colour_by_value`` and ``fit``; assigning ``scene`` is ``setScene``.
         """
 
         _esm = Path(__file__).with_name("assets") / "widget.js"
@@ -44,6 +45,7 @@ def _widget_type():
         height = traitlets.Int(600, min=200, max=4000).tag(sync=True)
         selected_surface = traitlets.Unicode("").tag(sync=True)
         colours = traitlets.Dict().tag(sync=True)
+        results = traitlets.Dict().tag(sync=True)
 
         @traitlets.validate("scene")
         def _validate_scene(self, proposal):
@@ -83,6 +85,50 @@ def _widget_type():
             before anything changes.
             """
             self.colours = {} if colours is None else colours
+            self.results = {}
+
+        def colour_by_value(self, values, *, key="id", label="", unit="", range=None):
+            """Colour objects by a numeric result on one light-to-dark scale, with a legend.
+
+            Parameters
+            ----------
+            values : dict
+                Result per object ID, or per value of the metadata field ``key``.
+            key : str, optional
+                ``"id"`` (default) for object IDs, or a metadata field such as
+                ``"building_id"`` so that one value colours a whole building.
+            label, unit : str, optional
+                Legend text, such as ``"Heating demand"`` and ``"kWh/m²"``.
+            range : tuple of float, optional
+                Values at the light and dark ends. Defaults to the smallest and
+                largest value. Fix it to compare renovation packages on one scale.
+
+            Notes
+            -----
+            Building objects without a value are grey; context keeps its colour.
+            ``colour_by(None)`` clears the colours and the legend.
+
+            Raises
+            ------
+            ValueError
+                A value is not a finite number, or the range is not low < high.
+            """
+            data = {}
+            for name, value in values.items():
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError(f"Value for {name} must be a finite number")
+                if not math.isfinite(value):
+                    raise ValueError(f"Value for {name} must be a finite number")
+                data[str(name)] = float(value)
+            result = {"values": data, "key": key, "label": label, "unit": unit}
+            if range is not None:
+                low, high = (float(bound) for bound in range)
+                if not (math.isfinite(low) and math.isfinite(high) and low < high):
+                    raise ValueError("Range must be two finite numbers, low then high")
+                result["range"] = [low, high]
+            with self.hold_sync():
+                self.colours = {}
+                self.results = result
 
         def fit(self, include_context=False):
             """Fit the camera to the building, or also to its context."""

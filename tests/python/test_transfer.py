@@ -97,3 +97,30 @@ def test_widget_methods_match_the_browser_scene_api():
     widget.fit(include_context=True)
     assert sent == [{"type": "fit", "include_context": True}]
     widget.close()
+
+
+def test_widget_colours_by_value_with_checked_inputs():
+    import pytest
+    from epsm_viewer import scene_widget
+
+    scene = validate_scene(json.loads((FIXTURES / "core-facade-scene.json").read_text()))
+    first = scene["objects"][0]["id"]
+    widget = scene_widget(scene)
+    widget.colour_by({first: "#000000"})
+    widget.colour_by_value({first: 120}, label="Heating demand", unit="kWh/m²", range=(50, 200))
+    assert widget.colours == {}
+    assert widget.results == {
+        "values": {first: 120.0},
+        "key": "id",
+        "label": "Heating demand",
+        "unit": "kWh/m²",
+        "range": [50.0, 200.0],
+    }
+    for bad in ({first: float("nan")}, {first: "1"}, {first: True}):
+        with pytest.raises(ValueError):
+            widget.colour_by_value(bad)
+    with pytest.raises(ValueError):
+        widget.colour_by_value({first: 1}, range=(2, 1))
+    widget.colour_by(None)
+    assert widget.results == {} and widget.colours == {}
+    widget.close()

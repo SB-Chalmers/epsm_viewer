@@ -208,6 +208,39 @@ test('shared scene API colours, selects and keeps the view and filters across sc
   expect(errors).toEqual([]);
 });
 
+test('colouring by result draws a scale legend that survives scene updates', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(scene => (window as any).create(scene), sample());
+  await expect(page.locator('#viewer #value-legend')).toBeHidden();
+  const before = await page.locator('#viewer canvas').screenshot();
+  await page.evaluate(() => (window as any).viewer.colourByValue({'physical-wall': 182.4}, {key: 'physical_element_id',
+    label: 'Heating demand', unit: 'kWh/m²', range: [50, 200]}));
+  const legend = page.locator('#viewer #value-legend');
+  await expect(legend).toBeVisible();
+  await expect(legend).toContainText('Heating demand (kWh/m²)');
+  await expect(legend).toContainText('50');
+  await expect(legend).toContainText('200');
+  await expect(legend).not.toContainText('No value');
+  await page.screenshot({path: 'test-results/value-colours.png'});
+  expect(await changedFraction(page, before.toString('base64'), (await page.locator('#viewer canvas').screenshot()).toString('base64'))).toBeGreaterThan(0.01);
+  // A scene without the valued wall greys the building and says so in the legend.
+  const next = sample(); next.objects[0].metadata.physical_element_id = 'other-wall';
+  await page.evaluate(scene => (window as any).viewer.setScene(scene), next);
+  await expect(legend).toContainText('No value');
+  const refused = await page.evaluate(() => {
+    try {(window as any).viewer.colourByValue({a: Number.NaN}); return null;} catch (error) {return (error as Error).name;}
+  });
+  expect(refused).toBe('TypeError');
+  await expect(legend).toContainText('Heating demand');
+  await page.evaluate(() => (window as any).viewer.colourBy(null));
+  await expect(legend).toBeHidden();
+  await page.evaluate(() => (window as any).viewer.dispose());
+  expect(errors).toEqual([]);
+});
+
 test('duplicate labels select their distinct IDs', async ({page}) => {
   await page.goto('/tests/browser.html');
   await page.waitForFunction(() => (window as any).ready);
@@ -281,7 +314,10 @@ test('notebook model batch updates retain requested selection and resize cleanly
   expect(await page.evaluate(old => old!.isConnected, canvas)).toBe(true);
   await expect.poll(() => page.locator('#viewer canvas').evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(450);
   await page.evaluate(() => (window as any).widgetFixture.model.send({type: 'fit', include_context: true}));
-  await page.evaluate(() => (window as any).widgetFixture.model.set('colours', {}));
+  await page.evaluate(() => (window as any).widgetFixture.model.set('results', {values: {'new-wall': 3}, label: 'Cost'}));
+  await expect(page.locator('#viewer #value-legend')).toContainText('Cost');
+  await page.evaluate(() => {(window as any).widgetFixture.model.set('results', {}); (window as any).widgetFixture.model.set('colours', {});});
+  await expect(page.locator('#viewer #value-legend')).toBeHidden();
   await expect(page.locator('#viewer #objects')).toHaveValue('new-wall');
   await page.evaluate(() => (window as any).widgetFixture.cleanup());
   await expect(page.locator('canvas')).toHaveCount(0);

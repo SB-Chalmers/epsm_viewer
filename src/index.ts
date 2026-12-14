@@ -2,9 +2,12 @@
 import {prepareScene} from './geometry.js';
 import {mountRenderer, type View} from './renderer.js';
 import {template} from './template.js';
+import {NO_VALUE, SEQUENTIAL, checkValues, valueColours, type ValueOptions} from './scale.js';
 import type {RenderObject, Scene, Selection, ViewerHandle, ViewerOptions} from './types.js';
 export {prepareScene, validateScene} from './geometry.js';
 export {packScene, unpackScene, BINARY_FORMAT} from './transfer.js';
+export {scaleColour, SEQUENTIAL, NO_VALUE} from './scale.js';
+export type {ValueOptions} from './scale.js';
 export type {PackedScene} from './transfer.js';
 export type {Scene, SceneObject, Selection, ViewerHandle, ViewerOptions, Vec3} from './types.js';
 
@@ -32,6 +35,45 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
   let disposed = false;
   let selected: string | null = null;
   let colours: Record<string, string> | null = null;
+  let results: {values: Record<string, number>; options: ValueOptions} | null = null;
+  const format = new Intl.NumberFormat(undefined, {maximumSignificantDigits: 3});
+  /** Show or hide the value legend. Text stays in text colours; only the bar is coloured. */
+  const legend = (range?: [number, number], missing = 0) => {
+    const element = root.getElementById('value-legend');
+    if (!element) return;
+    element.hidden = !results;
+    if (!results || !range) return;
+    const {label, unit} = results.options;
+    element.replaceChildren();
+    const title = document.createElement('b');
+    title.textContent = [label || 'Value', unit && `(${unit})`].filter(Boolean).join(' ');
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.background = `linear-gradient(to right, ${SEQUENTIAL.join(', ')})`;
+    const ends = document.createElement('div');
+    ends.className = 'ends';
+    for (const value of range) {
+      const text = document.createElement('span');
+      text.textContent = format.format(value);
+      ends.appendChild(text);
+    }
+    element.append(title, bar, ends);
+    if (missing) {
+      const none = document.createElement('div');
+      const swatch = document.createElement('i');
+      swatch.style.background = NO_VALUE;
+      none.append(swatch, ' No value');
+      element.appendChild(none);
+    }
+  };
+  /** Recolour from the stored results after a new scene or new values. */
+  const applyResults = () => {
+    if (!results) return;
+    const mapped = valueColours(displayed, results.values, results.options);
+    colours = mapped.colours;
+    active!.colourBy(colours);
+    legend(mapped.range, mapped.missing);
+  };
   let displayed: RenderObject[] = [];
   const onSelect = (objectId: string) => {
     selected = objectId;
@@ -54,7 +96,8 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
     }
     active = mountRenderer(root, prepared, onSelect, view);
     const ids = new Set(displayed.map(object => object.id));
-    if (colours) {
+    if (results) applyResults();
+    else if (colours) {
       colours = Object.fromEntries(Object.entries(colours).filter(([id]) => ids.has(id)));
       active.colourBy(colours);
     }
@@ -87,7 +130,15 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
         }
       }
       colours = value === null ? null : {...value};
+      results = null;
+      legend();
       active!.colourBy(colours);
+    },
+    colourByValue(values, valueOptions = {}) {
+      ensureActive();
+      checkValues(values, valueOptions);
+      results = {values: {...values}, options: {...valueOptions}};
+      applyResults();
     },
     fit(includeContext = false) {ensureActive(); active!.fit(includeContext);},
     dispose() {
