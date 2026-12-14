@@ -475,7 +475,6 @@ try {
     highlight(item);
     const o = item.object;
     $('objects').value = o.id;
-    onSelect(o.id);
     $('details').replaceChildren();
     const title = document.createElement('h2');
     title.textContent = o.name;
@@ -496,6 +495,7 @@ try {
       epjson: o.epjson
     }, null, 2);
     $('details').appendChild(pre);
+    onSelect(o.id); // After the details exist, so hosts can add to them.
   }
   setSelection = id => {
     const selected = id === null ? undefined : byId.get(id);

@@ -224,12 +224,17 @@ test('colouring by result draws a scale legend that survives scene updates', asy
   await expect(legend).toContainText('50');
   await expect(legend).toContainText('200');
   await expect(legend).not.toContainText('No value');
+  await page.evaluate(() => (window as any).viewer.select('wall'));
+  await expect(page.locator('#viewer #selected-result')).toHaveText('Heating demand: 182 kWh/m²');
+  expect(await page.evaluate(() => (window as any).selections.at(-1).result)).toEqual(
+    {value: 182.4, label: 'Heating demand', unit: 'kWh/m²'});
   await page.screenshot({path: 'test-results/value-colours.png'});
   expect(await changedFraction(page, before.toString('base64'), (await page.locator('#viewer canvas').screenshot()).toString('base64'))).toBeGreaterThan(0.01);
   // A scene without the valued wall greys the building and says so in the legend.
   const next = sample(); next.objects[0].metadata.physical_element_id = 'other-wall';
   await page.evaluate(scene => (window as any).viewer.setScene(scene), next);
   await expect(legend).toContainText('No value');
+  await expect(page.locator('#viewer #selected-result')).toHaveText('Heating demand: No value');
   const refused = await page.evaluate(() => {
     try {(window as any).viewer.colourByValue({a: Number.NaN}); return null;} catch (error) {return (error as Error).name;}
   });
@@ -237,6 +242,7 @@ test('colouring by result draws a scale legend that survives scene updates', asy
   await expect(legend).toContainText('Heating demand');
   await page.evaluate(() => (window as any).viewer.colourBy(null));
   await expect(legend).toBeHidden();
+  await expect(page.locator('#viewer #selected-result')).toHaveCount(0);
   await page.evaluate(() => (window as any).viewer.dispose());
   expect(errors).toEqual([]);
 });

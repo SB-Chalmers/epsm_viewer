@@ -74,6 +74,19 @@ export function checkValues(values: Readonly<Record<string, number>>, options: V
 }
 
 /**
+ * Look up the result of one object.
+ * @param object Scene object.
+ * @param values Result per key; see ValueOptions.key.
+ * @param options Which key the values use.
+ * @returns The value, or undefined when the object has none.
+ * @example valueOf(object, {b1: 120}, {key: 'building_id'});
+ */
+export function valueOf(object: SceneObject, values: Readonly<Record<string, number>>, options: ValueOptions = {}): number | undefined {
+  const key = options.key === undefined || options.key === 'id' ? object.id : object.metadata[options.key];
+  return typeof key === 'string' && Object.hasOwn(values, key) ? values[key] : undefined;
+}
+
+/**
  * Map result values onto scene objects.
  * @param objects Scene objects in drawing order.
  * @param values Result per key; see ValueOptions.key.
@@ -93,8 +106,7 @@ export function valueColours(objects: readonly SceneObject[], values: Readonly<R
   let missing = 0;
   for (const object of objects) {
     if (object.kind === 'context') continue;
-    const key = options.key === undefined || options.key === 'id' ? object.id : object.metadata[options.key];
-    const value = typeof key === 'string' && Object.hasOwn(values, key) ? values[key] : undefined;
+    const value = valueOf(object, values, options);
     if (value === undefined) {missing++; colours[object.id] = NO_VALUE; continue;}
     colours[object.id] = scaleColour(span > 0 ? (value - low) / span : 0.5);
   }
