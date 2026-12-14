@@ -85,6 +85,40 @@ test('current Core facade and context scene renders, picks and filters', async (
   expect(errors).toEqual([]);
 });
 
+test('clicking picks visible building surfaces and skips hidden or cut-away ones', async ({page}) => {
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  const ids = await page.evaluate(async () => {
+    const value = await fetch('/tests/fixtures/core-facade-scene.json').then(response => response.json());
+    (window as any).create(value);
+    return Object.fromEntries(value.objects.map((object: any) => [object.id, object.kind]));
+  });
+  await page.locator('#viewer #reset').click();
+  const canvas = page.locator('#viewer canvas');
+  const box = (await canvas.boundingBox())!;
+  const click = async () => {
+    const before = await page.evaluate(() => (window as any).selections.length);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    return page.evaluate(count => (window as any).selections.slice(count).at(-1)?.objectId ?? null, before);
+  };
+  const first = await click();
+  expect(first).not.toBeNull();
+  expect(ids[first]).not.toBe('context');
+  await expect(page.locator('#viewer #objects')).toHaveValue(first);
+  // Hiding every storey but a missing one leaves only context to pick.
+  await page.locator('#viewer #storey').evaluate((select: HTMLSelectElement) => {
+    select.add(new Option('none', '99')); select.value = '99'; select.dispatchEvent(new Event('input'));
+  });
+  const hidden = await click();
+  expect(hidden === null || ids[hidden] === 'context').toBe(true);
+  await page.locator('#viewer #storey').evaluate((select: HTMLSelectElement) => {select.value = 'all'; select.dispatchEvent(new Event('input'));});
+  await page.locator('#viewer #cutaway').check();
+  await page.locator('#viewer #clip').evaluate((input: HTMLInputElement) => {input.value = input.min; input.dispatchEvent(new Event('input'));});
+  const cut = await click();
+  expect(cut === null || ids[cut] === 'context').toBe(true);
+  await page.evaluate(() => (window as any).viewer.dispose());
+});
+
 test('duplicate labels select their distinct IDs', async ({page}) => {
   await page.goto('/tests/browser.html');
   await page.waitForFunction(() => (window as any).ready);

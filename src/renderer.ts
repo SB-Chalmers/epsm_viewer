@@ -10,8 +10,9 @@
  * Research Area of Sustainable Built Environments
  * Chalmers University of Technology, Gothenburg
  * Date created: 2026-09-06 (documentation-header creation; not original file creation)
- * Date modified: 2026-09-11
+ * Date modified: 2026-12-14
  * Changelog:
+ *   2026-12-14 - Draw objects in three shared batches with merged edges.
  *   2026-09-11 - Correct the shared renderer filename in the documentation header.
  *   2026-09-06 - Document scene setup, transforms, controls and inspection helpers.
  */
@@ -27,15 +28,39 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type {FootprintGeometry, RenderObject, RenderScene, Vec2, Vec3} from './types.js';
+type Control = HTMLElement & {value: string; checked: boolean; disabled: boolean; min: string; max: string};
+type Batch = THREE.BatchedMesh & {material: THREE.MeshStandardMaterial};
+/** Merged boundary lines of one batch. The index lists segments of visible objects. */
+interface Edges {lines: THREE.LineSegments; positions: number[]}
+/** Where one scene object is drawn: its batch instance, colour and edge segments. */
+interface Drawn {object: RenderObject; batch: Batch; instance: number; color: THREE.Color; edges: Edges; edgeStart: number; edgeCount: number}
+
+/** Batches by display treatment: opaque context, translucent openings, translucent building. */
+const CONTEXT = 0, OPENINGS = 1, BUILDING = 2;
+const batchOf = (o: RenderObject) => o.kind === 'context' ? CONTEXT : o.kind === 'opening' ? OPENINGS : BUILDING;
+/** Added to the base colour of the selected object. */
+const HIGHLIGHT = new THREE.Color(3231064);
+/**
+ * Choose the display colour that the legend describes.
+ * @param {RenderObject} o Prepared scene object.
+ * @returns {number} Three.js hexadecimal colour.
+ * @example baseColor({kind: 'opening', ...}); // Blue.
+ */
+function baseColor(o: RenderObject): number {
+  if (o.kind === 'opening') return 2587823;
+  if (o.kind === 'context') return o.metadata.surface_type === 'Roof' ? 12108486 : 10990005;
+  if (o.boundary === 'Ground') return 12226892;
+  if (o.boundary === 'Adiabatic') return 10254771;
+  return o.epjson.surface_type === 'Roof' ? 8625576 : 14800315;
+}
+
+export function mountRenderer(root: ShadowRoot, data: RenderScene, onSelect: (id: string) => void) {
 /**
  * Look up a required viewer control by its stable HTML ID.
- * @param {string} id ID defined by index.html.
- * @returns {HTMLElement|null} Matching element; callers rely on the bundled DOM contract.
+ * @param {string} id ID defined by the bundled template.
+ * @returns {Control} Matching element; a missing control is a programming error.
  * @example $('status').textContent = 'Ready';
  */
-type Control = HTMLElement & {value: string; checked: boolean; disabled: boolean; min: string; max: string};
-type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-export function mountRenderer(root: ShadowRoot, data: RenderScene, onSelect: (id: string) => void) {
 const $ = (id: string) => {
   const element = root.querySelector('#' + id);
   if (!element) throw new Error(`Missing viewer control ${id}`);
@@ -56,6 +81,7 @@ try {
     renderer.setAnimationLoop(null);
     orbit?.dispose();
     scene.traverse(object => {
+      if (object instanceof THREE.BatchedMesh) object.dispose();
       const drawable = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
       drawable.geometry?.dispose();
       const materials = Array.isArray(drawable.material) ? drawable.material : [drawable.material];
@@ -77,53 +103,95 @@ try {
   light.position.set(40, -30, 70);
   scene.add(light);
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10000);
-  const meshes: Mesh[] = [];
   const normalGroup = new THREE.Group(), footprints = new THREE.Group();
   scene.add(normalGroup, footprints);
   normalGroup.visible = false;
-  const byName = new Map<string, Mesh>();
-  // 3. Keep each thermal/shading identity on its mesh for inspection and filter decisions.
+  // 3. Draw every object as one instance of a shared batch, so draw calls stay
+  // constant as the scene grows. Each batch has one material and one merged edge
+  // object. Context is opaque and never clipped; the building is translucent and clipped.
+  const sizes = [CONTEXT, OPENINGS, BUILDING].map(() => ({instances: 0, vertices: 0}));
+  for (const o of data.objects) {
+    sizes[batchOf(o)].instances++;
+    sizes[batchOf(o)].vertices += o.triangles.length / 3;
+  }
+  const batches = sizes.map(({instances, vertices}, kind) => {
+    const material = new THREE.MeshStandardMaterial({
+      side: THREE.DoubleSide,
+      transparent: kind !== CONTEXT,
+      opacity: kind === CONTEXT ? 1 : kind === OPENINGS ? 0.55 : 0.85,
+      clippingPlanes: kind === CONTEXT ? [] : [plane],
+      roughness: 0.8
+    });
+    const batch = new THREE.BatchedMesh(Math.max(instances, 1), Math.max(vertices, 3), 0, material) as Batch;
+    scene.add(batch);
+    return batch;
+  });
+  const edges: Edges[] = batches.map((_, kind) => {
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+      color: 6780801,
+      transparent: true,
+      opacity: 0.4,
+      clippingPlanes: kind === CONTEXT ? [] : [plane]
+    }));
+    scene.add(lines);
+    return {lines, positions: []};
+  });
+  const drawn: Drawn[] = [];
+  const byId = new Map<string, Drawn>();
+  const options = document.createDocumentFragment();
   for (const obj of data.objects) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(obj.triangles, 3));
     geometry.computeVertexNormals();
-    const color = obj.kind === 'opening' ? 2587823 : obj.kind === 'context' ? obj.metadata.surface_type === 'Roof' ? 12108486 : 10990005 : obj.boundary === 'Ground' ? 12226892 : obj.boundary === 'Adiabatic' ? 10254771 : obj.epjson.surface_type === 'Roof' ? 8625576 : 14800315;
-    const clipPlanes = obj.kind === 'context' ? [] : [plane];
-    const material = new THREE.MeshStandardMaterial({
-      color,
-      side: THREE.DoubleSide,
-      transparent: obj.kind !== 'context',
-      opacity: obj.kind === 'context' ? 1 : obj.kind === 'opening' ? 0.55 : 0.85,
-      clippingPlanes: clipPlanes,
-      roughness: 0.8
-    });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.userData = obj;
-    scene.add(mesh);
-    meshes.push(mesh);
-    byName.set(obj.id, mesh);
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 10), new THREE.LineBasicMaterial({
-      color: 6780801,
-      transparent: true,
-      opacity: 0.4,
-      clippingPlanes: clipPlanes
-    }));
-    mesh.add(lines);
-    const center = new THREE.Vector3();
-    obj.vertices.forEach(v => center.add(new THREE.Vector3(...v)));
-    center.divideScalar(obj.vertices.length);
-    normalGroup.add(new THREE.ArrowHelper(new THREE.Vector3(...obj.normal), center, 1, 13322555));
+    const batch = batches[batchOf(obj)];
+    const instance = batch.addInstance(batch.addGeometry(geometry));
+    const color = new THREE.Color(baseColor(obj));
+    batch.setColorAt(instance, color);
+    // Polygon boundary lines: the outer ring and each opening ring.
+    const edge = edges[batchOf(obj)], edgeStart = edge.positions.length / 6;
+    for (const ring of [obj.vertices, ...obj.holes]) {
+      const closed = ring.length > 3 && ring[0].every((n, i) => n === ring.at(-1)![i]);
+      const points = closed ? ring.slice(0, -1) : ring;
+      points.forEach((p, i) => edge.positions.push(...p, ...points[(i + 1) % points.length]));
+    }
+    const item = {object: obj, batch, instance, color, edges: edge, edgeStart, edgeCount: edge.positions.length / 6 - edgeStart};
+    drawn.push(item);
+    byId.set(obj.id, item);
     const option = document.createElement('option');
     option.value = obj.id;
     option.textContent = obj.name;
-    $('objects').appendChild(option);
+    options.appendChild(option);
+  }
+  $('objects').appendChild(options);
+  for (const edge of edges)
+    edge.lines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(edge.positions, 3));
+  /**
+   * Build the outward-normal overlay the first time it is shown.
+   * @returns {void} Adds one line per object, from its vertex centroid, 1 m long.
+   * @example showNormals(); normalGroup.visible = true;
+   */
+  function showNormals() {
+    if (normalGroup.children.length)
+      return;
+    const positions: number[] = [];
+    for (const {object} of drawn) {
+      const center = [0, 0, 0];
+      object.vertices.forEach(v => v.forEach((n, i) => center[i] += n / object.vertices.length));
+      positions.push(...center, ...center.map((n, i) => n + object.normal[i]));
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    normalGroup.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({color: 13322555})));
   }
   // 4. Track target and full-context bounds separately so each focus action has a clear extent.
-  const box = new THREE.Box3(), contextBox = new THREE.Box3();
-  for (const mesh of meshes) {
-    contextBox.expandByObject(mesh);
-    if (mesh.userData.kind !== 'context')
-      box.expandByObject(mesh);
+  const box = new THREE.Box3(), contextBox = new THREE.Box3(), point = new THREE.Vector3();
+  for (const {object} of drawn) {
+    for (let i = 0; i < object.triangles.length; i += 3) {
+      point.fromArray(object.triangles, i);
+      contextBox.expandByPoint(point);
+      if (object.kind !== 'context')
+        box.expandByPoint(point);
+    }
   }
   if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1,1,1));
   if (contextBox.isEmpty()) contextBox.copy(box);
@@ -172,7 +240,7 @@ try {
     camera.updateProjectionMatrix();
     controls.update();
   }
-  const hasContext = meshes.some(m => m.userData.kind === 'context');
+  const hasContext = sizes[CONTEXT].instances > 0;
   $('reset').onclick = () => fit(box);
   $('fit-context').onclick = () => fit(contextBox);
   $('fit-context').disabled = !hasContext;
@@ -229,10 +297,6 @@ try {
     if (!g)
       return;
     const ps: Vec2[][][] = g.type === 'Polygon' ? [g.coordinates as Vec2[][]] : g.type === 'MultiPolygon' ? g.coordinates as Vec2[][][] : [];
-    const origin = data.report.origin_m || [
-      0,
-      0
-    ];
     for (const p of ps)
       for (const ring of p)
         line(ring.map(toLocal), color, footprints);
@@ -257,47 +321,52 @@ try {
     o.textContent = `Storey ${ v }`;
     $('storey').appendChild(o);
   }
+  const toggles = ['context', 'slabs', 'reveals', 'overhangs', 'balconies', 'roofs', 'dwellings', 'common'];
   /**
    * Evaluate geometry-detail toggles for one render object.
    * @param {Object} o Prepared scene object, with kind/epjson/metadata.
+   * @param {Object} show Checked state of each geometry-detail toggle, read once per update.
    * @returns {boolean} Whether its geometry category is enabled.
-   * @example detailVisible(meshes[0].userData);
+   * @example detailVisible(drawn[0].object, {context: true, ...});
    * @note Storey filtering and cutaway clipping are handled separately by update.
    * Context has its own toggle and is kept complete during target isolation.
    */
-  function detailVisible(o: RenderObject) {
+  function detailVisible(o: RenderObject, show: Record<string, boolean>) {
     if (o.kind === 'context')
-      return $('context').checked;
+      return show.context;
     const group = ({
       reveal: 'reveals',
       overhang: 'overhangs',
       balcony: 'balconies',
       slab_visual: 'slabs'
     } as Record<string, string>)[o.kind];
-    if (group && !$(group).checked)
+    if (group && !show[group])
       return false;
     if ([
         'Floor',
         'Ceiling'
-      ].includes(o.epjson.surface_type ?? '') && !$('slabs').checked)
+      ].includes(o.epjson.surface_type ?? '') && !show.slabs)
       return false;
-    if (o.epjson.surface_type === 'Roof' && !$('roofs').checked)
+    if (o.epjson.surface_type === 'Roof' && !show.roofs)
       return false;
-    if (o.metadata.zone_kind === 'dwelling' && !$('dwellings').checked)
+    if (o.metadata.zone_kind === 'dwelling' && !show.dwellings)
       return false;
     if ([
         'common',
         'stairwell'
-      ].includes(o.metadata.zone_kind ?? '') && !$('common').checked)
+      ].includes(o.metadata.zone_kind ?? '') && !show.common)
       return false;
     return true;
   }
+  let filters = '';
   /**
-   * Synchronize mesh visibility, opacity, clipping and overlays from DOM controls.
-   * @returns {void} Mutates renderer/material/group state and the elevation readout.
+   * Synchronize instance visibility, opacity, clipping and overlays from DOM controls.
+   * @returns {void} Mutates batch/material/group state and the elevation readout.
    * @example $('cutaway').checked = true; update();
    * @note Clipping and storey isolation affect the target only. Normal arrows and
    * footprint evidence are independent overlays controlled by their own toggles.
+   * Instance visibility and edge indices change only when a filter changes, so
+   * dragging the opacity or cut slider costs the same for any scene size.
    */
   function update() {
     const cutaway = $('cutaway').checked;
@@ -305,10 +374,29 @@ try {
     plane.constant = +$('clip').value;
     $('clip').disabled = !cutaway;
     $('clip-value').textContent = `${ plane.constant.toFixed(1) } m`;
-    for (const m of meshes) {
-      m.visible = detailVisible(m.userData as RenderObject) && (m.userData.kind === 'context' || $('storey').value === 'all' || String(m.userData.metadata.storey) === $('storey').value);
-      m.material.opacity = m.userData.kind === 'context' ? 1 : +$('opacity').value * (m.userData.kind === 'opening' ? 0.65 : 1);
+    const opacity = +$('opacity').value;
+    batches[OPENINGS].material.opacity = opacity * 0.65;
+    batches[BUILDING].material.opacity = opacity;
+    const show = Object.fromEntries(toggles.map(id => [id, $(id).checked]));
+    const storey = $('storey').value;
+    const key = JSON.stringify([show, storey]);
+    if (key !== filters) {
+      filters = key;
+      const segments = edges.map(() => [] as number[]);
+      for (const item of drawn) {
+        const o = item.object;
+        const shown = detailVisible(o, show) && (o.kind === 'context' || storey === 'all' || String(o.metadata.storey) === storey);
+        item.batch.setVisibleAt(item.instance, shown);
+        if (shown) {
+          const list = segments[edges.indexOf(item.edges)];
+          for (let i = item.edgeStart; i < item.edgeStart + item.edgeCount; i++)
+            list.push(2 * i, 2 * i + 1);
+        }
+      }
+      edges.forEach((edge, i) => edge.lines.geometry.setIndex(segments[i]));
     }
+    if ($('normals').checked)
+      showNormals();
     normalGroup.visible = $('normals').checked;
     footprints.visible = $('footprints').checked;
   }
@@ -317,31 +405,37 @@ try {
       'cutaway',
       'clip',
       'opacity',
-      'context',
       'normals',
       'footprints',
       'storey',
-      'slabs',
-      'reveals',
-      'overhangs',
-      'balconies',
-      'roofs',
-      'dwellings',
-      'common'
+      ...toggles
     ])
     $(id).oninput = update;
   update();
+  let highlighted: Drawn | undefined;
   /**
-   * Highlight a mesh and display its original geometry and construction evidence.
-   * @param {THREE.Mesh} mesh Render mesh whose userData contains the viewer payload.
-   * @returns {void} Updates emissive highlights, selection control and details DOM.
-   * @example select(meshes[0]);
+   * Brighten one drawn object and restore the previously highlighted one.
+   * @param {Drawn|undefined} item Object to highlight, or undefined to clear.
+   * @returns {void} Updates two instance colours at most.
+   * @example highlight(byId.get('wall'));
+   */
+  function highlight(item: Drawn | undefined) {
+    if (highlighted)
+      highlighted.batch.setColorAt(highlighted.instance, highlighted.color);
+    highlighted = item;
+    if (item)
+      item.batch.setColorAt(item.instance, item.color.clone().add(HIGHLIGHT));
+  }
+  /**
+   * Highlight an object and display its original geometry and construction evidence.
+   * @param {Drawn} item Drawn object whose scene payload is shown.
+   * @returns {void} Updates the highlight, selection control and details DOM.
+   * @example select(drawn[0]);
    * @note Uses textContent for source values so object names/metadata remain text.
    */
-  function select(mesh: Mesh) {
-    for (const m of meshes)
-      m.material.emissive.setHex(m === mesh ? 3231064 : 0);
-    const o = mesh.userData;
+  function select(item: Drawn) {
+    highlight(item);
+    const o = item.object;
     $('objects').value = o.id;
     onSelect(o.id);
     $('details').replaceChildren();
@@ -366,24 +460,26 @@ try {
     $('details').appendChild(pre);
   }
   setSelection = id => {
-    const selected = meshes.find(mesh => mesh.userData.id === id);
+    const selected = id === null ? undefined : byId.get(id);
     if (selected) select(selected);
-    else {for (const mesh of meshes) mesh.material.emissive.setHex(0); $('objects').value = ''; $('details').textContent = 'Select a surface to inspect its identity and construction.';}
+    else {highlight(undefined); $('objects').value = ''; $('details').textContent = 'Select a surface to inspect its identity and construction.';}
   };
   fitView = includeContext => fit(includeContext ? contextBox : box);
   $('objects').onchange = () => {
-    const m = byName.get($('objects').value);
-    if (m)
-      select(m);
+    const item = byId.get($('objects').value);
+    if (item)
+      select(item);
   };
   // 8. Pick only visible, unclipped objects; GPU clipping alone does not constrain raycasting.
+  // Batch raycasts skip hidden instances and report the instance as batchId.
   const ray = new THREE.Raycaster();
+  const instances = batches.map(batch => drawn.filter(item => item.batch === batch));
   renderer.domElement.addEventListener('click', event => {
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX - r.left) / r.width * 2 - 1, -(event.clientY - r.top) / r.height * 2 + 1), camera);
-    const hit = ray.intersectObjects(meshes, false).find(h => h.object.visible && (!renderer.localClippingEnabled || h.object.userData.kind === 'context' || h.point.z <= plane.constant));
-    if (hit)
-      select(hit.object as Mesh);
+    const hit = ray.intersectObjects(batches, false).find(h => h.object === batches[CONTEXT] || !renderer.localClippingEnabled || h.point.z <= plane.constant);
+    if (hit?.batchId !== undefined)
+      select(instances[batches.indexOf(hit.object as Batch)][hit.batchId]);
   });
   // 9. Display source diagnostics and assumptions without interpreting a preview as simulation success.
   $('mass').textContent = Object.keys(data.internal_mass).length ? JSON.stringify(data.internal_mass, null, 2) : 'No InternalMass objects.';
@@ -398,7 +494,7 @@ try {
     simulation: data.diagnostics
   }, null, 2);
   $('representation').textContent = data.report.geometry_only ? 'Geometry review \xB7 resolved surfaces' : 'Geometry review \xB7 actual epJSON surfaces';
-  $('status').textContent = `${ meshes.length } ${ data.report.geometry_only ? 'geometry' : 'epJSON' } objects · ${ data.diagnostics.accepted === false ? 'simulation rejected' : data.diagnostics.accepted === true ? 'diagnostics accepted' : 'preview \xB7 simulation not run' }`;
+  $('status').textContent = `${ drawn.length } ${ data.report.geometry_only ? 'geometry' : 'epJSON' } objects · ${ data.diagnostics.accepted === false ? 'simulation rejected' : data.diagnostics.accepted === true ? 'diagnostics accepted' : 'preview \xB7 simulation not run' }`;
   /**
    * Match renderer size and perspective aspect to the scene's current CSS bounds.
    * @returns {void} Updates renderer dimensions and the camera projection matrix.
