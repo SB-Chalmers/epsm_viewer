@@ -2,7 +2,7 @@
 import {prepareScene} from './geometry.js';
 import {mountRenderer, type View} from './renderer.js';
 import {template} from './template.js';
-import {NO_VALUE, SEQUENTIAL, checkValues, valueColours, type ValueOptions} from './scale.js';
+import {NO_VALUE, SEQUENTIAL, checkValues, valueColours, valueOf, type ValueOptions} from './scale.js';
 import type {RenderObject, Scene, Selection, ViewerHandle, ViewerOptions} from './types.js';
 export {prepareScene, validateScene} from './geometry.js';
 export {packScene, unpackScene, BINARY_FORMAT} from './transfer.js';
@@ -67,19 +67,40 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
     }
   };
   /** Recolour from the stored results after a new scene or new values. */
+  let displayed: RenderObject[] = [];
+  /** The selected object's result, or undefined while no results are shown. */
+  const resultOf = (object: RenderObject | undefined): Selection['result'] => {
+    if (!results || !object || object.kind === 'context') return undefined;
+    const {label, unit} = results.options;
+    return {value: valueOf(object, results.values, results.options) ?? null, label, unit};
+  };
+  /** Show the selected object's result at the top of the details panel. */
+  const showResult = () => {
+    root.getElementById('selected-result')?.remove();
+    const result = resultOf(displayed.find(item => item.id === selected));
+    const details = root.getElementById('details');
+    if (!result || !details) return;
+    const line = document.createElement('p');
+    line.id = 'selected-result';
+    line.textContent = `${result.label || 'Value'}: ${result.value === null ? 'No value'
+      : [format.format(result.value), result.unit].filter(Boolean).join(' ')}`;
+    details.prepend(line);
+  };
   const applyResults = () => {
     if (!results) return;
     const mapped = valueColours(displayed, results.values, results.options);
     colours = mapped.colours;
     active!.colourBy(colours);
     legend(mapped.range, mapped.missing);
+    showResult();
   };
-  let displayed: RenderObject[] = [];
   const onSelect = (objectId: string) => {
     selected = objectId;
     const object = displayed.find(item => item.id === objectId);
+    const result = resultOf(object);
     const selection: Selection | null = object ? {objectId, name: object.name, kind: object.kind,
-      metadata: structuredClone(object.metadata)} : null;
+      metadata: structuredClone(object.metadata), ...(result && {result})} : null;
+    showResult();
     options.onSelect?.(selection);
   };
   const ensureActive = () => {if (disposed) throw new Error('Viewer has been disposed');};
@@ -132,6 +153,7 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
       colours = value === null ? null : {...value};
       results = null;
       legend();
+      showResult();
       active!.colourBy(colours);
     },
     colourByValue(values, valueOptions = {}) {

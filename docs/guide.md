@@ -85,7 +85,9 @@ To compare renovation packages, call it once per package with the same `range`,
 so the same colour means the same value. Building objects without a value are
 grey and the legend says "No value"; context keeps its own colour. A new scene
 is recoloured from the same values. `colourBy(null)` (Python: `colour_by(None)`)
-clears the colours and the legend.
+clears the colours and the legend. While values are shown, the details panel
+starts with the selected object's value, and the selection event carries it as
+`result: {value, label, unit}` (`value` is `null` when the object has none).
 
 The scale has one hue and its lightness only falls from low to high values, so
 darker always means more, also for colour-blind readers. Its stops are exported

@@ -66,6 +66,8 @@ export interface Selection {
   name: string;
   kind: string;
   metadata: Readonly<SceneMetadata>;
+  /** The object's result while colourByValue is active; value is null when it has none. */
+  result?: {value: number | null; label?: string; unit?: string};
 }
 export interface ViewerOptions {
   onSelect?: (selection: Selection | null) => void;
