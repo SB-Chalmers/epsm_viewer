@@ -6,12 +6,13 @@
 # Author: Sanjay Somanath <sanjay.somanath@chalmers.se>
 # Computational Sustainable Design Group, Chalmers University of Technology
 # Date created: 2026-10-20 (extracted from Core notebook.py; attribution retained)
-# Date modified: 2026-10-20
+# Date modified: 2026-12-14
 """Optional widget display; no notebook dependency or asset read occurs on import."""
 
 from pathlib import Path
 
 from .scene import validate_scene
+from .transfer import encode_scene
 
 
 def _widget_type():
@@ -23,16 +24,33 @@ def _widget_type():
         raise ImportError("Install epsm_viewer[notebook] to display embedded 3D scenes") from error
 
     class SceneWidget(anywidget.AnyWidget):
-        """Independent widget state; selection is synchronized with its frontend."""
+        """Independent widget state; selection is synchronized with its frontend.
+
+        ``scene`` stays in the kernel. The frontend receives it packed by
+        ``encode_scene``: JSON metadata plus binary coordinate buffers.
+        """
 
         _esm = Path(__file__).with_name("assets") / "widget.js"
-        scene = traitlets.Dict().tag(sync=True)
+        scene = traitlets.Dict()
+        _scene_format = traitlets.Unicode("").tag(sync=True)
+        _scene_meta = traitlets.Dict().tag(sync=True)
+        _scene_coordinates = traitlets.Bytes(b"").tag(sync=True)
+        _scene_rings = traitlets.Bytes(b"").tag(sync=True)
         height = traitlets.Int(600, min=200, max=4000).tag(sync=True)
         selected_surface = traitlets.Unicode("").tag(sync=True)
 
         @traitlets.validate("scene")
         def _validate_scene(self, proposal):
             return validate_scene(proposal["value"])
+
+        @traitlets.observe("scene")
+        def _pack_scene(self, change):
+            packed = encode_scene(change["new"])
+            with self.hold_sync():
+                self._scene_format = packed["format"]
+                self._scene_meta = packed["meta"]
+                self._scene_coordinates = packed["coordinates"]
+                self._scene_rings = packed["rings"]
 
     return SceneWidget
 
@@ -65,7 +83,8 @@ def scene_widget(scene, *, height=600):
     -----
     Reads the packaged widget asset on this explicit call. No output files,
     server, engine, browser launch or Core import is needed. The scene travels
-    through the notebook kernel and the frontend requires no CDN download.
+    through the notebook kernel, with polygon coordinates as binary buffers,
+    and the frontend requires no CDN download.
 
     Examples
     --------

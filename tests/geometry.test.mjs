@@ -90,3 +90,18 @@ test('current Core facade and context scene prepares with producer net areas', a
     if (object.net_area_m2 !== undefined) assert.ok(Math.abs(area(object.triangles) - object.net_area_m2) < 1e-6, object.id);
   }
 });
+test('binary transfer matches the Python packing byte for byte and restores the scene', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const {packScene, unpackScene} = await import('../dist/transfer.js');
+  const fixture = name => new URL(`./fixtures/${name}`, import.meta.url);
+  const scene = JSON.parse(await readFile(fixture('core-facade-scene.json'), 'utf8'));
+  const coordinates = new Uint8Array(await readFile(fixture('core-facade-scene.coordinates.bin')));
+  const rings = new Uint8Array(await readFile(fixture('core-facade-scene.rings.bin')));
+  const packed = packScene(scene);
+  assert.deepEqual(new Uint8Array(packed.coordinates.buffer), coordinates);
+  assert.deepEqual(new Uint8Array(packed.rings.buffer), rings);
+  assert.deepEqual(unpackScene({...packed, coordinates, rings}), scene);
+  assert.throws(() => unpackScene({...packed, rings: rings.subarray(0, 8)}), /rings/);
+  assert.throws(() => unpackScene({...packed, coordinates: coordinates.subarray(0, 48)}), /coordinates/);
+  assert.throws(() => unpackScene({...packed, format: 'other'}), /format/);
+});

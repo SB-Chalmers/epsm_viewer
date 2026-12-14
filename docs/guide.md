@@ -84,6 +84,13 @@ returns a closeable handle. It serves an immutable allowlist of bundled files.
 server and refuses existing directories. `scene_widget` embeds the same renderer
 without a loopback connection. Importing the package does none of these things.
 
+The widget keeps `widget.scene` in the kernel and sends the frontend a packed
+copy: the scene without polygon coordinates as JSON, plus the coordinates as a
+float64 buffer and the ring sizes as a uint32 buffer. Notebooks send buffers
+without converting numbers to text, and float64 keeps every coordinate exact.
+The layout is described in `epsm_viewer/transfer.py`. Browser hosts that receive
+scenes as buffers can use `packScene` and `unpackScene` from the npm package.
+
 ## Develop and verify
 
 Use Node.js 22 and npm for the browser package (the package requires at least

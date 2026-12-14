@@ -62,3 +62,13 @@ Same machine and settings as the baseline, 1,000 buildings unless noted.
 | Shared batches and merged edges (#7) | 1,822 | 6 | 493 | 3 | 18 |
 | Render on demand (#8) | 1,755 | 6 | 489 | 0 | 18 |
 | Picking with a BVH (#9) | 1,542 | 6 | 468 | 0 | 5 |
+
+## Notebook transfer (#10)
+
+The widget sends polygon coordinates as binary buffers instead of JSON lists.
+For the 1,000-building portfolio rotated by 17° so that coordinates are not
+whole numbers, the kernel prepares 13.2 MB instead of 19.2 MB, in about 150 to
+350 ms instead of about 400 ms. For the unrotated portfolio, the frontend reads
+it in 66 ms instead of 116 ms (Node.js). Core scenes gain less: in the Core
+facade and context scenes most bytes are object metadata such as `epjson` and
+`layers`, and the payload shrinks by about 10%.
