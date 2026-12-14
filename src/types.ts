@@ -72,9 +72,24 @@ export interface ViewerOptions {
   /** CSS height of the embedded viewer. Default: 600px. */
   height?: string;
 }
+/**
+ * The scene API shared by every host: the npm module (Studio, browser pages) and
+ * the notebook widget, which maps its synchronized state onto these methods.
+ */
 export interface ViewerHandle {
+  /** Replace the scene. The camera view, filters and still-valid colours and selection are kept. */
   setScene(scene: Scene): void;
+  /** Select an object by ID, or clear the selection with null. Unknown IDs throw RangeError. */
+  select(objectId: string | null): void;
+  /** @deprecated Use select. */
   setSelection(objectId: string | null): void;
+  /**
+   * Colour objects by ID with hex colours such as '#d7301f'. Objects not listed
+   * keep their default colour; null restores every default. Unknown IDs or
+   * malformed colours throw before anything changes.
+   */
+  colourBy(colours: Readonly<Record<string, string>> | null): void;
+  /** Fit the camera to the building, or to the building and its context. */
   fit(includeContext?: boolean): void;
   dispose(): void;
 }

@@ -28,15 +28,37 @@ const viewer = mountViewer(container, scene as Scene, {
   height: '600px',
 });
 viewer.setScene(updatedScene);
-viewer.setSelection('surface-id');
+viewer.select('surface-id');
+viewer.colourBy({'surface-id': '#d7301f'});
 viewer.fit(true); // Include surrounding context.
 viewer.dispose(); // Call when the component is unmounted.
 ```
 
 `mountViewer` creates its own shadow DOM, so multiple instances need no shared
 HTML IDs or global styles. It performs no network request. `setScene` validates
-the replacement before disposing the current drawing. Selection events retain
-the producer's object identity and physical metadata. `dispose` is idempotent.
+the replacement before disposing the current drawing, and keeps the camera
+view, the display filters, and the colours and selection of objects that are
+still in the scene. Selection events retain the producer's object identity and
+physical metadata. `dispose` is idempotent. `setSelection` is the old name of
+`select` and will be removed in a later version.
+
+## One scene API for both hosts
+
+The browser module and the notebook widget drive the same renderer through the
+same four operations. The widget is a thin host: each Python method sets
+synchronized state, and the frontend calls the matching `ViewerHandle` method.
+
+| Operation | Browser (`ViewerHandle`) | Notebook (`scene_widget`) |
+| --- | --- | --- |
+| Replace the scene | `setScene(scene)` | `widget.scene = scene` |
+| Select an object, or clear it | `select(id)`, `select(null)` | `widget.select(id)`, `widget.select(None)` |
+| Colour objects by ID | `colourBy({id: '#rrggbb'})`, `colourBy(null)` | `widget.colour_by({id: '#rrggbb'})`, `widget.colour_by(None)` |
+| Fit the camera | `fit(includeContext)` | `widget.fit(include_context)` |
+
+Colours are hex strings (`#rgb` or `#rrggbb`). Objects not listed keep their
+default colour. Unknown IDs and malformed colours are refused before anything
+changes: `RangeError` or `TypeError` in the browser, `KeyError` or `ValueError`
+in Python.
 
 ## Scene contract
 

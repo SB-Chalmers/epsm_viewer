@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import {test, expect} from '@playwright/test';
+import {test, expect, type Page} from '@playwright/test';
 
 const sample = () => ({schema: 'epsm.scene/1', units: 'm', up_axis: 'Z',
   report: {geometry_only: true}, diagnostics: {}, preparation: null, internal_mass: {}, objects: [
@@ -151,6 +151,63 @@ test('a still view draws nothing until the camera, filters or selection change',
   await page.evaluate(() => (window as any).viewer.dispose());
 });
 
+/** Fraction of pixels whose colour differs by more than 32 in any channel. */
+async function changedFraction(page: Page, first: string, second: string) {
+  return page.evaluate(async ([a, b]) => {
+    const load = async (data: string) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height).data;
+    };
+    const [x, y] = [await load(a), await load(b)];
+    let changed = 0;
+    for (let i = 0; i < x.length; i += 4)
+      if (Math.abs(x[i] - y[i]) > 32 || Math.abs(x[i + 1] - y[i + 1]) > 32 || Math.abs(x[i + 2] - y[i + 2]) > 32) changed++;
+    return changed / (x.length / 4);
+  }, [first, second]);
+}
+
+test('shared scene API colours, selects and keeps the view and filters across scenes', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(scene => (window as any).create(scene), sample());
+  const pixel = async () => (await page.locator('#viewer canvas').screenshot()).toString('base64');
+  const errorsOf = (call: string) => page.evaluate(code => {
+    try {new Function('viewer', code)((window as any).viewer); return null;} catch (error) {return (error as Error).name;}
+  }, call);
+  expect(await errorsOf("viewer.colourBy({missing: '#000000'})")).toBe('RangeError');
+  expect(await errorsOf("viewer.colourBy({wall: 'red'})")).toBe('TypeError');
+  const before = await pixel();
+  await page.evaluate(() => (window as any).viewer.colourBy({wall: '#d7301f'}));
+  await page.waitForTimeout(200);
+  expect(await changedFraction(page, before, await pixel())).toBeGreaterThan(0.01);
+  await page.evaluate(() => (window as any).viewer.select('wall'));
+  expect(await page.evaluate(() => (window as any).selections.at(-1).objectId)).toBe('wall');
+  // Orbit, hide context, then replace the scene: view, filter, colour and selection survive.
+  const box = (await page.locator('#viewer canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(400);
+  await page.locator('#viewer #context').uncheck();
+  const view = await pixel();
+  await page.evaluate(scene => (window as any).viewer.setScene(scene), sample());
+  await page.waitForTimeout(200);
+  await expect(page.locator('#viewer #context')).not.toBeChecked();
+  await expect(page.locator('#viewer #objects')).toHaveValue('wall');
+  // Same camera: at most a few edge pixels differ by antialiasing.
+  expect(await changedFraction(page, view, await pixel())).toBeLessThan(0.002);
+  await page.evaluate(() => {(window as any).viewer.colourBy(null); (window as any).viewer.select(null); (window as any).viewer.fit(true);});
+  await page.evaluate(() => (window as any).viewer.dispose());
+  expect(errors).toEqual([]);
+});
+
 test('duplicate labels select their distinct IDs', async ({page}) => {
   await page.goto('/tests/browser.html');
   await page.waitForFunction(() => (window as any).ready);
@@ -198,12 +255,13 @@ test('notebook model batch updates retain requested selection and resize cleanly
       return {_scene_format: packed.format, _scene_meta: packed.meta,
         _scene_coordinates: packed.coordinates, _scene_rings: packed.rings};
     };
-    const values: Record<string,any> = {...traits(scene), height: 500, selected_surface: 'wall'};
+    const values: Record<string,any> = {...traits(scene), height: 500, selected_surface: 'wall', colours: {wall: '#d7301f'}};
     const listeners = new Map<string,Set<() => void>>();
     const model = {
       get: (name: string) => values[name],
       set(name: string,value: any) {values[name] = value; for(const callback of listeners.get('change:'+name) ?? []) callback();},
       save_changes() {},
+      send(content: any) {for(const callback of listeners.get('msg:custom') ?? []) (callback as any)(content);},
       on(name: string,callback: () => void) {if(!listeners.has(name)) listeners.set(name,new Set()); listeners.get(name)!.add(callback);},
       off(name: string,callback: () => void) {listeners.get(name)?.delete(callback);}
     };
@@ -216,8 +274,14 @@ test('notebook model batch updates retain requested selection and resize cleanly
   await page.evaluate(scene => (window as any).widgetFixture.batch({...(window as any).widgetFixture.traits(scene),selected_surface:'new-wall'}),next);
   expect(await page.evaluate(() => (window as any).widgetFixture.values.selected_surface)).toBe('new-wall');
   await expect(page.locator('#viewer #objects')).toHaveValue('new-wall');
+  const canvas = await page.locator('#viewer canvas').elementHandle();
   await page.evaluate(() => (window as any).widgetFixture.model.set('height',450));
   await expect(page.locator('#viewer canvas')).toHaveCount(1);
+  // A new height resizes the same viewer instead of mounting a new one.
+  expect(await page.evaluate(old => old!.isConnected, canvas)).toBe(true);
+  await expect.poll(() => page.locator('#viewer canvas').evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(450);
+  await page.evaluate(() => (window as any).widgetFixture.model.send({type: 'fit', include_context: true}));
+  await page.evaluate(() => (window as any).widgetFixture.model.set('colours', {}));
   await expect(page.locator('#viewer #objects')).toHaveValue('new-wall');
   await page.evaluate(() => (window as any).widgetFixture.cleanup());
   await expect(page.locator('canvas')).toHaveCount(0);
