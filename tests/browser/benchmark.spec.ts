@@ -52,12 +52,25 @@ async function measure(page: Page, buildings: number) {
     pickMs: Math.round(median(picks)), picked: picks.length};
 }
 
-// Opt-in until the budget is set: `npm run bench` (EPSM_BENCHMARK_BUILDINGS, default 1000).
-test('portfolio benchmark', async ({page}) => {
-  test.skip(!process.env.EPSM_BENCHMARK_BUILDINGS, 'Set EPSM_BENCHMARK_BUILDINGS to run the benchmark');
+/**
+ * Budget for a 1,000-building portfolio (40,000 objects, 200,000 triangles).
+ * Draw calls and idle frames do not depend on the machine. Time limits are for
+ * SwiftShader software rendering on a CI runner, about three times the values
+ * measured in a 4-core container; see docs/performance.md.
+ */
+const BUDGET = {drawCalls: 10, idleFramesPerSecond: 0, mountMs: 5000, frameMs: 1500, pickMs: 50};
+
+test('a 1,000-building portfolio stays within the performance budget', async ({page}) => {
   test.setTimeout(600_000);
-  const buildings = Number(process.env.EPSM_BENCHMARK_BUILDINGS);
+  const buildings = Number(process.env.EPSM_BENCHMARK_BUILDINGS ?? 1000);
   const result = await measure(page, buildings);
   console.log(JSON.stringify(result));
-  expect(result.objects).toBeGreaterThan(0);
+  expect(result.objects).toBe(buildings * 40);
+  expect(result.picked).toBeGreaterThan(0);
+  if (buildings > 1000) return; // Larger runs only report.
+  expect(result.drawCalls).toBeLessThanOrEqual(BUDGET.drawCalls);
+  expect(result.idleFramesPerSecond).toBeLessThanOrEqual(BUDGET.idleFramesPerSecond);
+  expect(result.mountMs).toBeLessThanOrEqual(BUDGET.mountMs);
+  expect(result.frameMs).toBeLessThanOrEqual(BUDGET.frameMs);
+  expect(result.pickMs).toBeLessThanOrEqual(BUDGET.pickMs);
 });

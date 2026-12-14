@@ -37,7 +37,7 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "test:browser": "playwright test",
     "prepack": "npm run build",
-    "bench": "EPSM_BENCHMARK_BUILDINGS=${EPSM_BENCHMARK_BUILDINGS:-1000} playwright test tests/browser/benchmark.spec.ts"
+    "bench": "playwright test tests/browser/benchmark.spec.ts"
   },
   "dependencies": {
     "three": "0.180.0",

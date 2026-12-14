@@ -4,12 +4,31 @@ The viewer should keep a 1,000-building portfolio interactive in both the
 notebook widget and Studio. This page records how that is measured and the
 current results.
 
+## Budget
+
+`npm run test:browser` includes the budget test, so release verification
+checks it. For a 1,000-building portfolio:
+
+| Measure | Budget | Why |
+| --- | --- | --- |
+| `drawCalls` | at most 10 | Draw calls must not grow with the number of objects |
+| `idleFramesPerSecond` | 0 | A still view must not use the CPU or GPU |
+| `mountMs` | at most 5,000 | From scene to first frame, on a CI runner |
+| `frameMs` | at most 1,500 | One software-rendered frame, on a CI runner |
+| `pickMs` | at most 50 | A click must feel immediate |
+
+The time limits allow about three times the values measured in a 4-core
+container, because CI runners are slower and SwiftShader renders on the CPU.
+On a laptop GPU the same portfolio should orbit at 30 frames per second or
+more; this has not yet been measured on real hardware.
+
 ## How to measure
 
 ```sh
 npm run build
-npm run bench                               # 1,000 buildings
-EPSM_BENCHMARK_BUILDINGS=100 npm run bench  # a quicker check
+npm run bench                               # 1,000 buildings, with the budget
+EPSM_BENCHMARK_BUILDINGS=100 npm run bench  # a quicker check, with the budget
+EPSM_BENCHMARK_BUILDINGS=5000 npm run bench # larger runs only report
 ```
 
 The benchmark builds a synthetic portfolio with
