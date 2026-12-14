@@ -44,6 +44,15 @@ with SwiftShader, at 1280 × 720:
 | 100 | 4,000 | 561 | 12,003 | 243 | 4 | 5 |
 | 1,000 | 40,000 | 3,883 | 120,003 | 2,334 | 1 | 31 |
 
-Each surface has its own mesh, material and edge object, so draw calls grow
-with three per object. The viewer redraws every frame even when nothing
+In the baseline each surface had its own mesh, material and edge object, so
+draw calls grew by three per object. The viewer redraws every frame even when nothing
 changes, which keeps the CPU busy while idle.
+
+## Results
+
+Same machine and settings as the baseline, 1,000 buildings unless noted.
+
+| Change | `mountMs` | `drawCalls` | `frameMs` | `idleFramesPerSecond` | `pickMs` |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 3,883 | 120,003 | 2,334 | 1 | 31 |
+| Shared batches and merged edges (#7) | 1,822 | 6 | 493 | 3 | 18 |
