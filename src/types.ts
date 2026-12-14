@@ -89,6 +89,15 @@ export interface ViewerHandle {
    * malformed colours throw before anything changes.
    */
   colourBy(colours: Readonly<Record<string, string>> | null): void;
+  /**
+   * Colour objects by a numeric result on one light-to-dark scale and show a
+   * legend. Keys are object IDs, or the metadata field named by options.key,
+   * such as 'building_id'. Building objects without a value turn grey. Fix
+   * options.range to compare packages on one scale. colourBy(null) clears it;
+   * a new scene is recoloured from the same values.
+   * @throws {TypeError} A value is not finite or the range is invalid.
+   */
+  colourByValue(values: Readonly<Record<string, number>>, options?: import('./scale.js').ValueOptions): void;
   /** Fit the camera to the building, or to the building and its context. */
   fit(includeContext?: boolean): void;
   dispose(): void;

@@ -2,6 +2,7 @@
 import {mountViewer} from './index.js';
 import {unpackScene, type PackedScene} from './transfer.js';
 import type {Selection} from './types.js';
+import type {ValueOptions} from './scale.js';
 
 interface WidgetModel {
   get(name: '_scene_format'): PackedScene['format'];
@@ -10,6 +11,7 @@ interface WidgetModel {
   get(name: 'height'): number;
   get(name: 'selected_surface'): string;
   get(name: 'colours'): Record<string, string>;
+  get(name: 'results'): {values?: Record<string, number>} & ValueOptions;
   set(name: string, value: unknown): void;
   save_changes(): void;
   on(name: string, callback: (...args: any[]) => void): void;
@@ -26,6 +28,7 @@ const SCENE_TRAITS = ['_scene_format', '_scene_meta', '_scene_coordinates', '_sc
  * | ``widget.scene = scene``    | packed scene traits     | ``setScene``      |
  * | ``widget.select(id)``       | ``selected_surface``    | ``select``        |
  * | ``widget.colour_by(map)``   | ``colours``             | ``colourBy``      |
+ * | ``widget.colour_by_value()``| ``results``             | ``colourByValue`` |
  * | ``widget.fit(context)``     | ``{type: 'fit'}`` message | ``fit``         |
  *
  * The scene travels through the kernel as JSON metadata plus binary coordinate
@@ -59,7 +62,9 @@ export function render({model, el}: {model: WidgetModel; el: HTMLElement}) {
       // The kernel drops colours of removed objects; skip any that arrive first.
       const ids = new Set(model.get('_scene_meta').objects.map(object => object.id));
       const colours = Object.entries(model.get('colours') ?? {}).filter(([id]) => ids.has(id));
-      viewer.colourBy(colours.length ? Object.fromEntries(colours) : null);
+      const {values, ...valueOptions} = model.get('results') ?? {};
+      if (values) viewer.colourByValue(values, valueOptions);
+      else viewer.colourBy(colours.length ? Object.fromEntries(colours) : null);
       try {viewer.select(model.get('selected_surface') || null);}
       catch (error) {
         if (!(error instanceof RangeError)) throw error;
@@ -81,12 +86,14 @@ export function render({model, el}: {model: WidgetModel; el: HTMLElement}) {
   model.on('change:height', size);
   model.on('change:selected_surface', queue);
   model.on('change:colours', queue);
+  model.on('change:results', queue);
   model.on('msg:custom', message);
   return () => {
     for (const name of SCENE_TRAITS) model.off(`change:${name}`, sceneUpdate);
     model.off('change:height', size);
     model.off('change:selected_surface', queue);
     model.off('change:colours', queue);
+    model.off('change:results', queue);
     model.off('msg:custom', message);
     viewer.dispose();
     frame.remove();

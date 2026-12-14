@@ -53,12 +53,43 @@ synchronized state, and the frontend calls the matching `ViewerHandle` method.
 | Replace the scene | `setScene(scene)` | `widget.scene = scene` |
 | Select an object, or clear it | `select(id)`, `select(null)` | `widget.select(id)`, `widget.select(None)` |
 | Colour objects by ID | `colourBy({id: '#rrggbb'})`, `colourBy(null)` | `widget.colour_by({id: '#rrggbb'})`, `widget.colour_by(None)` |
+| Colour objects by a result | `colourByValue(values, options)` | `widget.colour_by_value(values, ...)` |
 | Fit the camera | `fit(includeContext)` | `widget.fit(include_context)` |
 
-Colours are hex strings (`#rgb` or `#rrggbb`). Objects not listed keep their
-default colour. Unknown IDs and malformed colours are refused before anything
+Colours for `colourBy` are hex strings (`#rgb` or `#rrggbb`). Objects not
+listed keep their default colour. Unknown IDs and malformed colours are refused before anything
 changes: `RangeError` or `TypeError` in the browser, `KeyError` or `ValueError`
 in Python.
+
+## Colour buildings by a result
+
+`colourByValue` colours objects by a number, such as heating demand, embodied
+carbon or cost, on one orange scale from light (low) to dark (high), and shows
+a legend with the label, unit and range:
+
+```ts
+viewer.colourByValue({b1: 182, b2: 95}, {
+  key: 'building_id',        // Metadata field the keys refer to; default: object IDs
+  label: 'Heating demand',
+  unit: 'kWh/m²',
+  range: [50, 250],          // Optional; keep it fixed to compare packages
+});
+```
+
+```python
+widget.colour_by_value({"b1": 182, "b2": 95}, key="building_id",
+                       label="Heating demand", unit="kWh/m²", range=(50, 250))
+```
+
+To compare renovation packages, call it once per package with the same `range`,
+so the same colour means the same value. Building objects without a value are
+grey and the legend says "No value"; context keeps its own colour. A new scene
+is recoloured from the same values. `colourBy(null)` (Python: `colour_by(None)`)
+clears the colours and the legend.
+
+The scale has one hue and its lightness only falls from low to high values, so
+darker always means more, also for colour-blind readers. Its stops are exported
+as `SEQUENTIAL`, and `scaleColour(t)` gives the colour at a position from 0 to 1.
 
 ## Scene contract
 
