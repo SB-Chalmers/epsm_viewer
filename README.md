@@ -50,6 +50,7 @@ Core installed. Run `npm test` for geometry checks; the guide covers other check
 - [Scene contract and package scope](docs/extraction.md)
 - [Building and installing artifacts](docs/release.md)
 - [Continuous integration](docs/ci.md)
+- [Performance](docs/performance.md)
 
 ## License
 

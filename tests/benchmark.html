@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Viewer benchmark fixture</title>
+<style>body{margin:0}#viewer{width:1280px}</style><div id="viewer"></div>
+<script type="module">
+import {mountViewer} from '../dist/viewer.bundle.js';
+import {portfolioScene} from './benchmark/portfolio.mjs';
+// Count WebGL draw calls per animation frame and the time each drawing frame takes,
+// synchronized with a one-pixel read so queued GPU work is included.
+const frames = [];
+let current = null;
+for (const proto of [WebGL2RenderingContext.prototype]) {
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'multiDrawArraysWEBGL', 'multiDrawElementsWEBGL']) {
+    const original = proto[name];
+    if (!original) continue;
+    proto[name] = function (...args) {
+      if (!current) current = {start: performance.now(), calls: 0, gl: this};
+      current.calls++;
+      return original.apply(this, args);
+    };
+  }
+}
+const pixel = new Uint8Array(4);
+const tick = () => {
+  if (current) {
+    current.gl.readPixels(0, 0, 1, 1, current.gl.RGBA, current.gl.UNSIGNED_BYTE, pixel);
+    frames.push({calls: current.calls, ms: performance.now() - current.start});
+    current = null;
+  }
+  requestAnimationFrame(tick);
+};
+window.frames = frames;
+window.portfolioScene = portfolioScene;
+window.mount = scene => {
+  window.selections = [];
+  const start = performance.now();
+  window.viewer = mountViewer(document.getElementById('viewer'), scene, {height: '720px',
+    onSelect: selection => window.selections.push({selection, at: performance.now()})});
+  requestAnimationFrame(tick);
+  return performance.now() - start;
+};
+window.ready = true;
+</script></html>

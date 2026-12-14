@@ -10,7 +10,7 @@ createServer(async (request, response) => {
   }
   try {
     const body = await readFile(path);
-    response.setHeader('Content-Type', {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json'}[extname(path)] ?? 'application/octet-stream');
+    response.setHeader('Content-Type', {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'}[extname(path)] ?? 'application/octet-stream');
     response.end(body);
   } catch {response.writeHead(404).end();}
 }).listen(38137, '127.0.0.1');

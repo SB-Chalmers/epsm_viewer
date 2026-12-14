@@ -1,0 +1,49 @@
+# Performance
+
+The viewer should keep a 1,000-building portfolio interactive in both the
+notebook widget and Studio. This page records how that is measured and the
+current results.
+
+## How to measure
+
+```sh
+npm run build
+npm run bench                               # 1,000 buildings
+EPSM_BENCHMARK_BUILDINGS=100 npm run bench  # a quicker check
+```
+
+The benchmark builds a synthetic portfolio with
+[`tests/benchmark/portfolio.mjs`](../tests/benchmark/portfolio.mjs). Each
+building is a three-storey block with one wall per facade and storey, two
+windows per wall, a floor per storey and a roof: 40 objects and 200 triangles.
+A 1,000-building scene has 40,000 objects and 200,000 triangles (10.6 MB of
+JSON).
+
+[`tests/browser/benchmark.spec.ts`](../tests/browser/benchmark.spec.ts) mounts
+the scene in [`tests/benchmark.html`](../tests/benchmark.html) and reports:
+
+| Measure | Meaning |
+| --- | --- |
+| `mountMs` | Time for `mountViewer` to return, including triangulation |
+| `drawCalls` | WebGL draw calls in one frame while the camera moves |
+| `frameMs` | Time to draw one frame while the camera moves, including GPU work |
+| `idleFramesPerSecond` | Frames drawn during one second with no input |
+| `pickMs` | Time from a click to the selection callback |
+
+The browser tests run Chromium with SwiftShader, a software renderer, so
+`frameMs` is much slower than on a real GPU. Use it to compare builds on the
+same machine. Draw calls and idle frames do not depend on the machine.
+
+## Baseline
+
+Measured on 14 December 2026 at `dev` after #20, in a 4-core cloud container
+with SwiftShader, at 1280 × 720:
+
+| Buildings | Objects | `mountMs` | `drawCalls` | `frameMs` | `idleFramesPerSecond` | `pickMs` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 | 4,000 | 561 | 12,003 | 243 | 4 | 5 |
+| 1,000 | 40,000 | 3,883 | 120,003 | 2,334 | 1 | 31 |
+
+Each surface has its own mesh, material and edge object, so draw calls grow
+with three per object. The viewer redraws every frame even when nothing
+changes, which keeps the CPU busy while idle.
