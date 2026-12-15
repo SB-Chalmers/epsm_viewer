@@ -101,7 +101,7 @@ JSON. The viewer triangulates those polygons; it does not change physical inputs
 Empty scenes are valid drafts. Unsupported versions, units and invalid drawing
 geometry fail explicitly.
 
-Core owns the source schema through `epsm_core.scene_schema()`. The captured
+Core owns the source schema through `epsm_core.scene.scene_schema()`. The captured
 [schema](../tests/fixtures/core-scene.schema.json) and
 [draft fixture](../tests/fixtures/core-scene.json) exercise the cross-package contract.
 They were generated through the public API of an installed Core **0.8.0** wheel,
@@ -117,7 +117,8 @@ no runtime dependency on Core. Install the built wheel; add the `notebook` extra
 for embedded widgets. Python 3.11 or later is required.
 
 ```python
-from epsm_core import Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec
 from epsm_viewer import view_scene, scene_widget
 
 geometry = GeometrySpec.from_footprint(
