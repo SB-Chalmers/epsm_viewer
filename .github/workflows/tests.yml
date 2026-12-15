@@ -48,12 +48,12 @@ jobs:
         PATH="$RUNNER_TEMP/no-node" "$PYTHON_EXE" -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/rebuilt" "$RUNNER_TEMP/viewer-sdist/epsm_viewer-$VIEWER_VERSION"
     - name: Check installed npm artifact once
       run: |
-        VIEWER_TARBALL="$GITHUB_WORKSPACE/dist/epsm_viewer-$(cat VERSION).tgz"
+        VIEWER_TARBALL="$GITHUB_WORKSPACE/dist/sb-chalmers-epsm-viewer-$(cat VERSION).tgz"
         mkdir "$RUNNER_TEMP/consumer"
         cd "$RUNNER_TEMP/consumer"
         npm init -y
         npm install --ignore-scripts "$VIEWER_TARBALL"
-        node --input-type=module -e 'import {mountViewer,validateScene} from "epsm_viewer"; if(typeof mountViewer!=="function")throw Error("Missing public mountViewer"); validateScene({schema:"epsm.scene/1",units:"m",up_axis:"Z",objects:[],report:{},diagnostics:{},preparation:null,internal_mass:{}})'
+        node --input-type=module -e 'import {mountViewer,validateScene} from "@sb-chalmers/epsm-viewer"; if(typeof mountViewer!=="function")throw Error("Missing public mountViewer"); validateScene({schema:"epsm.scene/1",units:"m",up_axis:"Z",objects:[],report:{},diagnostics:{},preparation:null,internal_mass:{}})'
     - uses: actions/upload-artifact@v4
       with:
         name: viewer-distributions
@@ -106,3 +106,4 @@ jobs:
         PYTHON
 'on':
   workflow_dispatch: null
+  workflow_call: null

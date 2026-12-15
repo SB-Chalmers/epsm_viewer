@@ -13,14 +13,19 @@
   is a test fixture. Drawn thermal zones wait for Core.
 - `ViewerHandle` and the notebook widget print one short line that ends with the
   next step, for example `close()` or `colour_by_value(...)` (#15).
+- Releases are published to npm as `@sb-chalmers/epsm-viewer` and to PyPI as
+  `epsm_viewer`, from a tagged **Release** workflow with trusted publishing (#18).
+  The npm package used to be named `epsm_viewer` and was only attached to GitHub
+  releases: change imports to `from '@sb-chalmers/epsm-viewer'`.
 
 ### Renamed or removed
 
-The old alias is gone; use the new name (#15).
+The old names are gone; use the new ones (#15, #18).
 
 | Old | Use instead |
 | --- | --- |
 | `ViewerHandle.setSelection(id)` (JavaScript) | `ViewerHandle.select(id)` |
+| npm package `epsm_viewer` | `@sb-chalmers/epsm-viewer` |
 
 ## 0.1.0
 

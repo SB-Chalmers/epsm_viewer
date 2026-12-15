@@ -18,6 +18,14 @@ and scientific results.
 
 ## Getting started
 
+From 0.2.0, releases are published to npm and PyPI:
+
+```sh
+npm install @sb-chalmers/epsm-viewer
+python -m pip install 'epsm_viewer[notebook]'
+```
+
+To work on the viewer itself, or to try the examples, build it from a clone.
 Use Node.js 22 and npm, plus Python 3 to serve the browser example. Clone the repository to begin:
 
 ```sh

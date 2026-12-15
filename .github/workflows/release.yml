@@ -1,0 +1,85 @@
+name: Release
+
+# Runs only when a version tag is pushed. It repeats the full release
+# verification, checks that the tag matches the built version, then publishes
+# the same checked files: the Python wheel and source archive to PyPI and the
+# npm tarball to npm as @sb-chalmers/epsm-viewer. Both use trusted publishing
+# from this workflow, so no long-lived token is stored. See docs/release.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/tests.yml
+
+  tag-matches-version:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require the tag to match VERSION and package.json
+        run: |
+          version="$(cat VERSION)"
+          package_version="$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "Tag $GITHUB_REF_NAME does not match VERSION $version"; exit 1; }
+          test "$package_version" = "$version" || { echo "package.json $package_version does not match VERSION $version"; exit 1; }
+
+  publish-pypi:
+    needs: tag-matches-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-distributions
+          path: downloaded
+      - name: Keep only the Python files
+        run: |
+          mkdir dist
+          mv downloaded/*.whl downloaded/*.tar.gz dist/
+          ls -l dist
+      - name: Publish the checked Python files to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+
+  publish-npm:
+    needs: tag-matches-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-distributions
+          path: downloaded
+      - uses: actions/setup-node@v4
+        with:
+          # Trusted publishing needs Node 22.14 or newer and npm 11.5.1 or newer.
+          node-version: '24'
+      - name: Use an npm that supports trusted publishing
+        run: npm install --global 'npm@^11.5.1' && npm --version
+      - name: Publish the checked tarball to npm
+        env:
+          # Empty after the first release. Only the very first publish of a new
+          # npm package needs a one-time token, because npm can only trust a
+          # workflow for a package that already exists (docs/release.md).
+          FIRST_PUBLISH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$FIRST_PUBLISH_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=${FIRST_PUBLISH_TOKEN}" > "$HOME/.npmrc"
+          fi
+          npm publish downloaded/sb-chalmers-epsm-viewer-*.tgz --access public --provenance

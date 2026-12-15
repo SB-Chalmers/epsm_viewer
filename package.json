@@ -1,14 +1,14 @@
 {
-  "name": "epsm_viewer",
+  "name": "@sb-chalmers/epsm-viewer",
   "version": "0.1.0",
-  "private": true,
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/SB-Chalmers/epsm_viewer.git"
+    "url": "git+https://github.com/SB-Chalmers/epsm_viewer.git"
   },
   "description": "Embeddable EPSM geometry inspection for browsers and notebooks",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://github.com/SB-Chalmers/epsm_viewer#readme",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -51,5 +51,9 @@
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
