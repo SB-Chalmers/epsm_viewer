@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [Look at a building and its results](docs/view-a-building.md) is a researcher guide:
+  a Core building in a notebook, colouring by a result, the zone uses of a mixed-use
+  building, and the same viewer in Studio and other web apps. Its steps run as a test
+  (#44).
 - A Python API reference is built from the docstrings with Sphinx (`docs/conf.py`,
   `docs/index.rst`, the new `docs` extra). Pull-request checks build it with `-W`
   (#16).
