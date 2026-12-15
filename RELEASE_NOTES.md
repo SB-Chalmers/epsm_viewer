@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.2.0 (unreleased)
 
 - [Look at a building and its results](docs/view-a-building.md) is a researcher guide:
   a Core building in a notebook, colouring by a result, the zone uses of a mixed-use
