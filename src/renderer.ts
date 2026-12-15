@@ -351,10 +351,18 @@ try {
   }
   // 6. Derive available storeys from actual payload metadata, including basement/attic indices.
   const storeys = [...new Set(data.objects.map(o => o.metadata.storey).filter(v => v !== undefined))].sort((a, b) => a - b);
+  // Name attic and basement storeys from the zones Core reports, e.g. "Storey 2 (heated attic)".
+  const storeyKinds = new Map<number, string>();
+  for (const o of data.objects) {
+    const zone = data.report.zones?.[String(o.metadata.zone)];
+    const kind = zone?.physical_zone_kind;
+    if (!zone || o.metadata.storey === undefined || (kind !== 'attic' && kind !== 'basement')) continue;
+    storeyKinds.set(o.metadata.storey, `${ zone.conditioned ? 'heated' : 'unheated' } ${ kind }`);
+  }
   for (const v of storeys) {
     const o = document.createElement('option');
     o.value = String(v);
-    o.textContent = `Storey ${ v }`;
+    o.textContent = storeyKinds.has(v) ? `Storey ${ v } (${ storeyKinds.get(v) })` : `Storey ${ v }`;
     $('storey').appendChild(o);
   }
   const toggles = ['context', 'slabs', 'reveals', 'overhangs', 'balconies', 'roofs', 'dwellings', 'common'];
@@ -450,18 +458,29 @@ try {
     $(id).oninput = update;
   update();
   let highlighted: Drawn | undefined;
+  let group: Drawn[] = [];
+  /**
+   * Return every pane of the measured window an object belongs to.
+   * @param {Drawn} item Drawn object.
+   * @returns {Drawn[]} All panes sharing its logical_window, or only the item itself.
+   * @note Core splits a non-rectangular measured window into three- and four-vertex
+   *       EnergyPlus panes; selecting one pane highlights the whole window.
+   */
+  const panesOf = (item: Drawn) => {
+    const logical = item.object.metadata.measured_window !== undefined && item.object.metadata.logical_window;
+    return logical ? drawn.filter(other => other.object.metadata.logical_window === logical) : [item];
+  };
   /**
    * Brighten one drawn object and restore the previously highlighted one.
    * @param {Drawn|undefined} item Object to highlight, or undefined to clear.
-   * @returns {void} Updates two instance colours at most.
+   * @returns {void} Restores the previous highlight and brightens the item and its window panes.
    * @example highlight(byId.get('wall'));
    */
   function highlight(item: Drawn | undefined) {
-    if (highlighted && highlighted !== item)
-      highlighted.batch.setColorAt(highlighted.instance, highlighted.color);
+    for (const other of group) other.batch.setColorAt(other.instance, other.color);
     highlighted = item;
-    if (item)
-      item.batch.setColorAt(item.instance, item.color.clone().add(HIGHLIGHT));
+    group = item ? panesOf(item) : [];
+    for (const other of group) other.batch.setColorAt(other.instance, other.color.clone().add(HIGHLIGHT));
     requestRender();
   }
   /**
@@ -484,6 +503,7 @@ try {
       kind: o.kind,
       parent: o.parent,
       ...o.metadata,
+      ...(o.metadata.measured_window !== undefined ? {measured_window_panes: group.length} : {}),
       boundary: o.boundary,
       zone: o.zone,
       area_m2: o.area_m2,

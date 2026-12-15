@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "producer": "epsm_core",
+  "version": "0.11.0",
+  "revision": "a6ec4da",
+  "branch": "dev",
+  "source": "Editable install of the Core dev branch with epsm_data dev, 15 December 2026",
+  "public_operations": [
+    "Building.from_footprint(Footprint.rectangle(10, 8), storeys=2, storey_height_m=3)",
+    "building.geometry.updated(facade_offset_m=0.3, roof=RoofSpec(shape='gable', pitch_deg=35, topology='conditioned_attic'))",
+    "FacadeSpec(default_wwr=0.2, glazing=GlazingSpec(u_value_w_m2k=1.8, solar_heat_gain_coefficient=0.6), measured_windows=(MeasuredWindow(facade_id, 1, identifier='stair', vertices=((2, 0.9), (3.2, 0.9), (3.2, 2.0), (2.6, 2.4), (2, 2.0))), MeasuredWindow.rectangle(facade_id, 0, start_m=5, sill_m=0.1, width_m=1.0, height_m=2.1)))",
+    "Building.scene()"
+  ],
+  "assumptions": "Synthetic 10 m by 8 m footprint inset 0.3 m, two 3 m storeys under a 35 degree gable roof with a heated attic, one measured five-vertex window (split by Core into a three- and a four-vertex pane) and one measured door on the first facade. Geometry-only inspection evidence; no weather, materials or engine.",
+  "schema": "Core dev scene_schema() is identical to core-scene.schema.json.",
+  "artifacts": {
+    "core-new-geometry-scene.json": {
+      "sha256": "842cb179731c16f65ec256eb2f34d14667303bf0508becdf884f7eb47d0fd482"
+    }
+  }
+}

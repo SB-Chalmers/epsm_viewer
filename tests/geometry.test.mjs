@@ -90,6 +90,18 @@ test('current Core facade and context scene prepares with producer net areas', a
     if (object.net_area_m2 !== undefined) assert.ok(Math.abs(area(object.triangles) - object.net_area_m2) < 1e-6, object.id);
   }
 });
+test('Core measured windows, facade offsets and heated attics prepare with producer net areas', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const input = JSON.parse(await readFile(new URL('./fixtures/core-new-geometry-scene.json', import.meta.url), 'utf8'));
+  const output = prepareScene(input);
+  const panes = output.objects.filter(object => object.metadata.logical_window === 'main.r0.e0_floor1_measured_stair');
+  assert.deepEqual(panes.map(object => object.vertices.length).sort(), [3, 4]);
+  assert.ok(output.objects.some(object => object.zone === 'main_attic_2' || object.metadata.zone === 'main_attic_2'));
+  for (const object of output.objects) {
+    assert.ok(object.triangles.length > 0, object.id);
+    if (object.net_area_m2 !== undefined) assert.ok(Math.abs(area(object.triangles) - object.net_area_m2) < 1e-6, object.id);
+  }
+});
 test('binary transfer matches the Python packing byte for byte and restores the scene', async () => {
   const {readFile} = await import('node:fs/promises');
   const {packScene, unpackScene} = await import('../dist/transfer.js');
