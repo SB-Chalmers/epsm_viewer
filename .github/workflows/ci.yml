@@ -30,8 +30,9 @@ jobs:
         python-version: '3.13'
     - name: Test Python helpers and build wheel
       run: |
-        python -m pip install 'setuptools>=77' wheel build pytest '.[notebook]'
+        python -m pip install 'setuptools>=77' wheel build pytest '.[notebook,docs]'
         python -m pytest -q tests/python
+        python -m sphinx -b html -W --keep-going docs build/docs
         python -m build --wheel
   artefacts:
     uses: SB-Chalmers/epsm_development/.github/workflows/artefact-check.yml@dev

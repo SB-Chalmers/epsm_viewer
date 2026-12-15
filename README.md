@@ -41,7 +41,9 @@ python -m pip install '.[notebook]'
 ```
 
 Try the [GeometrySpec.scene() example](docs/guide.md#optional-python-display) with
-Core installed. Run `npm test` for geometry checks; the guide covers other checks.
+Core installed. Run `npm test` for geometry checks; the guide covers other checks. The Python
+API reference builds with `python -m sphinx -b html -W --keep-going docs build/docs`
+after `python -m pip install '.[notebook,docs]'`.
 
 ## Documentation
 
@@ -51,7 +53,9 @@ Core installed. Run `npm test` for geometry checks; the guide covers other check
 - [Building and installing artifacts](docs/release.md)
 - [Continuous integration](docs/ci.md)
 - [Performance](docs/performance.md)
-- [Contributing](CONTRIBUTING.md)
+- [Release notes](RELEASE_NOTES.md)
+- [Contributing](CONTRIBUTING.md); researchers outside the core team, see
+  [Contributing as an outside researcher](https://github.com/SB-Chalmers/epsm_development/blob/main/docs/contributing-for-researchers.md)
 
 ## License
 
