@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use EPSM Viewer in your research, please cite it as below, with the version you used."
+title: "EPSM Viewer: interactive 3D building viewer for notebooks and web applications"
+type: software
+authors:
+  - family-names: Somanath
+    given-names: Sanjay
+    affiliation: Chalmers University of Technology
+  - family-names: Hollberg
+    given-names: Alexander
+    affiliation: Chalmers University of Technology
+repository-code: "https://github.com/SB-Chalmers/epsm_viewer"
+license: MIT
+abstract: "Interactive 3D viewer for EPSM building geometry, renovation states and results, used in Python notebooks and in EPSM Studio."
+keywords:
+  - building geometry
+  - 3D visualisation
+  - urban building energy modelling
+  - notebooks
