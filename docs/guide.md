@@ -14,13 +14,14 @@ and jobs. This package does not query databases, choose assumptions or simulate.
 
 ## Browser use
 
-The npm package exports TypeScript declarations and ESM modules. Install a built
-tarball with `npm install ./epsm_viewer-0.1.0.tgz`. Tarballs are attached to
-GitHub releases; see [building and installing artifacts](release.md). Three.js
+The npm package `@sb-chalmers/epsm-viewer` exports TypeScript declarations and ESM
+modules. From 0.2.0 it is published to npm, so `npm install @sb-chalmers/epsm-viewer`
+installs it. The 0.1.0 tarball, named `epsm_viewer`, is attached to its GitHub
+release; see [building and installing artifacts](release.md). Three.js
 0.180.0 and three-mesh-bvh 0.10.1 are its runtime dependencies.
 
 ```ts
-import {mountViewer, type Scene} from 'epsm_viewer';
+import {mountViewer, type Scene} from '@sb-chalmers/epsm-viewer';
 
 // The application supplies a validated scene from its own backend adapter.
 const viewer = mountViewer(container, scene as Scene, {
