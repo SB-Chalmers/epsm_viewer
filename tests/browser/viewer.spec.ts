@@ -348,3 +348,44 @@ test('heated attics name their storey and a measured window selects as one', asy
   await page.evaluate(() => (window as any).viewer.dispose());
   expect(errors).toEqual([]);
 });
+
+test('zone uses colour stacked storeys and name each storey use', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(async () => {
+    const value = await fetch('/tests/fixtures/core-stacked-zoning-scene.json').then(response => response.json());
+    (window as any).create(value);
+  });
+  const viewer = page.locator('#viewer');
+  await expect(viewer.locator('#storey option[value="0"]')).toHaveText('Storey 0 (non-residential)');
+  await expect(viewer.locator('#storey option[value="2"]')).toHaveText('Storey 2 (residential)');
+  await expect(viewer.locator('#zone-uses')).toBeEnabled();
+  await expect(viewer.locator('#use-legend')).toBeHidden();
+  await viewer.locator('#zone-uses').check();
+  await expect(viewer.locator('#use-legend')).toBeVisible();
+  await expect(viewer.locator('#use-legend div')).toHaveText([
+    'stacked use zoning (EPC heated-area shares): retail',
+    'stacked use zoning (EPC heated-area shares): residential',
+  ]);
+  await page.screenshot({path: 'test-results/core-stacked-zoning.png'});
+  // Host colours stay on top of the overlay, and the legend stays until the overlay is off.
+  await page.evaluate(() => (window as any).viewer.colourBy({'part_0_main_0_wall_0_s0_z0': '#d7301f'}));
+  await expect(viewer.locator('#use-legend')).toBeVisible();
+  await viewer.locator('#zone-uses').uncheck();
+  await expect(viewer.locator('#use-legend')).toBeHidden();
+  await page.evaluate(() => (window as any).viewer.dispose());
+  expect(errors).toEqual([]);
+});
+
+test('zone uses are unavailable without zone-use assignments', async ({page}) => {
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(async () => {
+    const value = await fetch('/tests/fixtures/core-new-geometry-scene.json').then(response => response.json());
+    (window as any).create(value);
+  });
+  await expect(page.locator('#viewer #zone-uses')).toBeDisabled();
+  await page.evaluate(() => (window as any).viewer.dispose());
+});

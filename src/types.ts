@@ -39,8 +39,15 @@ export interface SceneReport extends Record<string, unknown> {
   geometry_only?: boolean;
   origin_m?: Vec2;
   orientation_deg?: number;
-  /** Zones by name; attic and basement zones name their kind and whether they are heated. */
-  zones?: Record<string, {conditioned?: boolean; physical_zone_kind?: string}>;
+  /**
+   * Zones by name; attic and basement zones name their kind and whether they are heated.
+   * A zone whose use comes from a zone-use assignment, such as stacked use zoning,
+   * names that assignment's source and occupancy category in zone_use.
+   */
+  zones?: Record<string, {
+    conditioned?: boolean; physical_zone_kind?: string;
+    zone_use?: {source: string; occupancy_category?: string};
+  }>;
   internal_mass?: {
     name: string; zone: string; part_id: string; storey?: number; vertices: Vec3[][];
   }[];

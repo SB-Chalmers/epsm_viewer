@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "producer": "epsm_core",
+  "version": "0.11.0",
+  "revision": "1c062cd",
+  "branch": "feature/scene-zone-uses (SB-Chalmers/epsm_core#192)",
+  "source": "Editable installs of epsm dev (e10300e) and the Core branch above, 15 December 2026",
+  "public_operations": [
+    "epsm.record_assembly.EPSMBuilding.from_record(record, weather=goteborg.epw, preflight=False, policy=ModelPolicy(zoning='stacked'))",
+    "model.spec.scene()"
+  ],
+  "assumptions": "The synthetic 1977 record from epsm's tests/test_stacked_zoning.py: three storeys, EPC heated-area shares of 67 % housing and 33 % shop, so the ground storey is retail and the two upper storeys residential. Geometry-only inspection evidence; no engine.",
+  "schema": "Core scene_schema() is identical to core-scene.schema.json.",
+  "artifacts": {
+    "core-stacked-zoning-scene.json": {
+      "sha256": "d0d4b5f7e6db869ee7fd644f4df5e314affc450fe9f394e68aa4ed6e23d3f963"
+    }
+  }
+}
