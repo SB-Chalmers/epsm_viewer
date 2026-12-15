@@ -329,3 +329,22 @@ test('notebook model batch updates retain requested selection and resize cleanly
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(await page.evaluate(() => [...(window as any).widgetFixture.listeners.values()].every((callbacks: any) => callbacks.size === 0))).toBe(true);
 });
+
+test('heated attics name their storey and a measured window selects as one', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  await page.evaluate(async () => {
+    const value = await fetch('/tests/fixtures/core-new-geometry-scene.json').then(response => response.json());
+    (window as any).create(value);
+  });
+  await expect(page.locator('#viewer #storey option[value="2"]')).toHaveText('Storey 2 (heated attic)');
+  await expect(page.locator('#viewer #storey option[value="1"]')).toHaveText('Storey 1');
+  await page.evaluate(() => (window as any).viewer.select('main.r0.e0_floor1_measured_stair_p1_main_main_1_wall_0_s0_z0'));
+  await expect(page.locator('#viewer #details')).toContainText('"measured_window_panes": 2');
+  await page.locator('#viewer #storey').selectOption('2');
+  await page.screenshot({path: 'test-results/core-new-geometry.png'});
+  await page.evaluate(() => (window as any).viewer.dispose());
+  expect(errors).toEqual([]);
+});
