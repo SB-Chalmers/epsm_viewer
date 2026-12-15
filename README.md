@@ -55,6 +55,7 @@ after `python -m pip install '.[notebook,docs]'`.
 
 ## Documentation
 
+- [Look at a building and its results](docs/view-a-building.md): a researcher's guide
 - [Examples](examples/README.md)
 - [Browser and Python APIs](docs/guide.md)
 - [Scene contract and package scope](docs/extraction.md)
