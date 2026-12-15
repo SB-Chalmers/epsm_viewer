@@ -65,6 +65,12 @@ def _widget_type():
                     raise ValueError(f"Colour for {key} must be a hex string such as '#d7301f'")
             return colours
 
+        def __repr__(self):
+            count = len(self.scene.get("objects", []))
+            selected = self.selected_surface or None
+            return (f"SceneWidget({count} objects, selected={selected!r}). "
+                    "Next: colour_by_value(results, label=..., unit=...) to colour buildings by a result.")
+
         def select(self, object_id):
             """Select one object by ID, or clear the selection with None.
 

@@ -18,7 +18,7 @@ test('embedded viewer renders, selects safely, isolates instances and releases c
   await page.evaluate(scene => (window as any).create(scene), sample());
   await expect(page.locator('#viewer canvas')).toHaveCount(1);
   await expect(page.locator('#viewer #status')).toContainText('2 geometry objects');
-  await page.evaluate(() => (window as any).viewer.setSelection('wall'));
+  await page.evaluate(() => (window as any).viewer.select('wall'));
   await expect(page.locator('#viewer #details')).toContainText('physical-wall');
   await expect(page.locator('#viewer #details img')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).selections.at(-1).objectId)).toBe('wall');
@@ -76,7 +76,7 @@ test('current Core facade and context scene renders, picks and filters', async (
   await expect(page.locator('#viewer #status')).toContainText(`${scene.objects.length} geometry objects`);
   await expect(page.locator('#viewer #fit-context')).toBeEnabled();
   const opening = scene.objects.find((object: any) => object.kind === 'opening');
-  await page.evaluate(id => (window as any).viewer.setSelection(id), opening.id);
+  await page.evaluate(id => (window as any).viewer.select(id), opening.id);
   await expect(page.locator('#viewer #details')).toContainText(opening.name);
   await page.locator('#viewer #reveals').uncheck();
   await page.locator('#viewer #overhangs').uncheck();
@@ -141,7 +141,7 @@ test('a still view draws nothing until the camera, filters or selection change',
   expect(await page.evaluate(() => (window as any).draws)).toBeGreaterThan(0);
   expect(await drawsAfter(() => page.waitForTimeout(700))).toBe(0);
   expect(await drawsAfter(() => page.locator('#viewer #roofs').uncheck())).toBeGreaterThan(0);
-  expect(await drawsAfter(() => page.evaluate(() => (window as any).viewer.setSelection('wall')))).toBeGreaterThan(0);
+  expect(await drawsAfter(() => page.evaluate(() => (window as any).viewer.select('wall')))).toBeGreaterThan(0);
   const box = (await page.locator('#viewer canvas').boundingBox())!;
   expect(await drawsAfter(async () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
