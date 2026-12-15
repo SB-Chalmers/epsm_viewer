@@ -5,6 +5,21 @@ Thank you for helping. Follow the
 for branches, tests, writing, licensing and releases. This page adds what is
 specific to the viewer.
 
+## Issues first
+
+Every change starts with an issue, and every pull request fixes one or more issues.
+
+1. Open or find an issue, using a bug report or feature request template, and give
+   it a kind label from the shared EPSM label set.
+2. Add it to this package's roadmap issue (#19).
+3. Branch from `dev` with a descriptive name, such as `feature/<what-it-does>`.
+4. Open a pull request into `dev` and link each issue it resolves with `Closes #123`.
+5. After the merge into `dev`, close the issue by hand with a comment that names the
+   pull request. GitHub closes linked issues on its own only on `main`.
+
+The steps and the labels are in
+[issues, pull requests and labels](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/branches-and-releases.md#issues-pull-requests-and-labels).
+
 ## What belongs here
 
 The viewer displays scenes that other packages have already produced: it draws,
