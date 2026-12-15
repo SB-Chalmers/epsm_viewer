@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.2.0 (unreleased)
 
 - A Python API reference is built from the docstrings with Sphinx (`docs/conf.py`,
   `docs/index.rst`, the new `docs` extra). Pull-request checks build it with `-W`
