@@ -193,7 +193,10 @@ class ViewerHandle:
         return self.url
 
     def __repr__(self):
-        return f"ViewerHandle(directory={str(self.directory)!r}, running={not self._closed})"
+        if self._closed:
+            return f"ViewerHandle(directory={str(self.directory)!r}, stopped)"
+        return (f"ViewerHandle({self.url}, running). Open the URL in a browser; "
+                "close() stops the server.")
 
 
 def view_scene(scene, directory=None, *, launch_browser=True):

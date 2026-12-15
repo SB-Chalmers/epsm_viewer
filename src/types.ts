@@ -85,8 +85,6 @@ export interface ViewerHandle {
   setScene(scene: Scene): void;
   /** Select an object by ID, or clear the selection with null. Unknown IDs throw RangeError. */
   select(objectId: string | null): void;
-  /** @deprecated Use select. */
-  setSelection(objectId: string | null): void;
   /**
    * Colour objects by ID with hex colours such as '#d7301f'. Objects not listed
    * keep their default colour; null restores every default. Unknown IDs or

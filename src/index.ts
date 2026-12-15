@@ -140,7 +140,6 @@ export function mountViewer(container: HTMLElement, scene: Scene, options: Viewe
   return {
     setScene(value) {ensureActive(); draw(value);},
     select,
-    setSelection: select,
     colourBy(value) {
       ensureActive();
       if (value !== null) {

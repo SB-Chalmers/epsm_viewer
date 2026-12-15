@@ -11,6 +11,16 @@
   window that Core split into several highlights the whole window, and the details give
   its pane count. Facade and wall offsets need nothing new. A Core scene with all three
   is a test fixture. Drawn thermal zones wait for Core.
+- `ViewerHandle` and the notebook widget print one short line that ends with the
+  next step, for example `close()` or `colour_by_value(...)` (#15).
+
+### Renamed or removed
+
+The old alias is gone; use the new name (#15).
+
+| Old | Use instead |
+| --- | --- |
+| `ViewerHandle.setSelection(id)` (JavaScript) | `ViewerHandle.select(id)` |
 
 ## 0.1.0
 

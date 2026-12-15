@@ -39,8 +39,7 @@ HTML IDs or global styles. It performs no network request. `setScene` validates
 the replacement before disposing the current drawing, and keeps the camera
 view, the display filters, and the colours and selection of objects that are
 still in the scene. Selection events retain the producer's object identity and
-physical metadata. `dispose` is idempotent. `setSelection` is the old name of
-`select` and will be removed in a later version.
+physical metadata. `dispose` is idempotent.
 
 ## One scene API for both hosts
 

@@ -124,3 +124,14 @@ def test_widget_colours_by_value_with_checked_inputs():
     widget.colour_by(None)
     assert widget.results == {} and widget.colours == {}
     widget.close()
+
+
+def test_widget_printout_names_the_scene_and_the_next_step():
+    from epsm_viewer import scene_widget
+
+    scene = validate_scene(json.loads((FIXTURES / "core-facade-scene.json").read_text()))
+    widget = scene_widget(scene)
+    widget.select(scene["objects"][0]["id"])
+    text = repr(widget)
+    assert f"{len(scene['objects'])} objects" in text
+    assert scene["objects"][0]["id"] in text and "colour_by_value" in text
