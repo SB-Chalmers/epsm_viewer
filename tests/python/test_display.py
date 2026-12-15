@@ -62,9 +62,11 @@ def test_loopback_server_serves_only_snapshot_and_closes(tmp_path):
             with pytest.raises(HTTPError):
                 urlopen(handle.url + suffix)
         port = handle._server.server_port
+        assert handle.url in repr(handle) and "close()" in repr(handle)
     with socket.socket() as client:
         assert client.connect_ex(("127.0.0.1", port)) != 0
     handle.close()  # Idempotent cleanup.
+    assert repr(handle).endswith("stopped)")
 
 
 def test_notebook_dependency_error_is_actionable(monkeypatch):
