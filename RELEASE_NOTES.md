@@ -10,7 +10,13 @@
   the storey list, for example "Storey 2 (heated attic)". Clicking one pane of a measured
   window that Core split into several highlights the whole window, and the details give
   its pane count. Facade and wall offsets need nothing new. A Core scene with all three
-  is a test fixture. Drawn thermal zones wait for Core.
+  is a test fixture.
+- Mixed-use buildings show their use bands (#40, #13). A **Zone uses** overlay colours
+  building surfaces by the zone use Core reports (needs epsm_core with core#191), with
+  a legend, and the storey list names each storey's use, for example
+  "Storey 0 (non-residential)". Colours set with `colourBy` stay on top. The overlay is
+  disabled for scenes without zone uses. Drawn zones are out of scope: zoning comes from
+  database attributes (stacked use zoning).
 - `ViewerHandle` and the notebook widget print one short line that ends with the
   next step, for example `close()` or `colour_by_value(...)` (#15).
 - Releases are published to npm as `@sb-chalmers/epsm-viewer` and to PyPI as

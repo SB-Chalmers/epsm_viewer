@@ -10,8 +10,9 @@
  * Research Area of Sustainable Built Environments
  * Chalmers University of Technology, Gothenburg
  * Date created: 2026-09-06 (documentation-header creation; not original file creation)
- * Date modified: 2026-12-14
+ * Date modified: 2026-12-15
  * Changelog:
+ *   2026-12-15 - Colour building surfaces by zone use and name each storey's use.
  *   2026-12-14 - Draw objects in three shared batches with merged edges; render on demand; pick with a BVH;
  *                colour objects; keep the camera view across scenes.
  *   2026-09-11 - Correct the shared renderer filename in the documentation header.
@@ -54,6 +55,39 @@ function baseColor(o: RenderObject): number {
   if (o.boundary === 'Ground') return 12226892;
   if (o.boundary === 'Adiabatic') return 10254771;
   return o.epjson.surface_type === 'Roof' ? 8625576 : 14800315;
+}
+
+/**
+ * Colours for zone uses, in order of first appearance from the lowest storey.
+ * Okabe-Ito colours that stay apart for colour-blind readers, without the blues used for openings.
+ */
+export const USE_COLOURS = ['#e69f00', '#009e73', '#cc79a7', '#d55e00', '#f0e442', '#56b4e9', '#999999'] as const;
+
+/**
+ * Group zones by the zone-use assignment that sets their use.
+ * @param data Scene with Core's zone report.
+ * @returns Colour per zone name and the legend entries, lowest storey first.
+ * Uses beyond the palette share its last colour.
+ * @example zoneUseColours(scene).legend[0]; // {source: 'stacked use zoning (...): retail', colour: '#e69f00'}
+ */
+export function zoneUseColours(data: RenderScene) {
+  const zones = data.report.zones ?? {};
+  const lowest = new Map<string, number>();
+  for (const o of data.objects) {
+    const zone = String(o.zone ?? o.metadata.zone);
+    if (zones[zone]?.zone_use && o.metadata.storey !== undefined)
+      lowest.set(zone, Math.min(lowest.get(zone) ?? Infinity, o.metadata.storey));
+  }
+  const sources: string[] = [];
+  for (const name of Object.keys(zones).sort((a, b) => (lowest.get(a) ?? Infinity) - (lowest.get(b) ?? Infinity))) {
+    const source = zones[name].zone_use?.source;
+    if (source !== undefined && !sources.includes(source)) sources.push(source);
+  }
+  const colourOf = (source: string) => USE_COLOURS[Math.min(sources.indexOf(source), USE_COLOURS.length - 1)];
+  const byZone = new Map<string, string>();
+  for (const [name, zone] of Object.entries(zones))
+    if (zone.zone_use) byZone.set(name, colourOf(zone.zone_use.source));
+  return {byZone, legend: sources.map(source => ({source, colour: colourOf(source)}))};
 }
 
 /** Camera position and orbit target, in scene metres. */
@@ -359,10 +393,19 @@ try {
     if (!zone || o.metadata.storey === undefined || (kind !== 'attic' && kind !== 'basement')) continue;
     storeyKinds.set(o.metadata.storey, `${ zone.conditioned ? 'heated' : 'unheated' } ${ kind }`);
   }
+  // Name each storey's use when zone uses set it, e.g. "Storey 0 (non-residential)".
+  const storeyUses = new Map<number, Set<string>>();
+  for (const o of data.objects) {
+    const category = data.report.zones?.[String(o.zone ?? o.metadata.zone)]?.zone_use?.occupancy_category;
+    if (category === undefined || category === 'unspecified' || o.metadata.storey === undefined) continue;
+    if (!storeyUses.has(o.metadata.storey)) storeyUses.set(o.metadata.storey, new Set());
+    storeyUses.get(o.metadata.storey)!.add(category.replace('_', '-'));
+  }
   for (const v of storeys) {
     const o = document.createElement('option');
     o.value = String(v);
-    o.textContent = storeyKinds.has(v) ? `Storey ${ v } (${ storeyKinds.get(v) })` : `Storey ${ v }`;
+    const notes = [storeyKinds.get(v), ...(storeyUses.get(v) ?? [])].filter(Boolean);
+    o.textContent = notes.length ? `Storey ${ v } (${ notes.join(', ') })` : `Storey ${ v }`;
     $('storey').appendChild(o);
   }
   const toggles = ['context', 'slabs', 'reveals', 'overhangs', 'balconies', 'roofs', 'dwellings', 'common'];
@@ -456,6 +499,42 @@ try {
       ...toggles
     ])
     $(id).oninput = update;
+  // Zone uses recolour building surfaces; colours a host set with colourBy stay on top.
+  const uses = zoneUseColours(data);
+  let hostColours: Readonly<Record<string, string>> | null = null;
+  /**
+   * Set every object's colour from host colours, the zone-use overlay and the defaults.
+   * @returns {void} Updates instance colours, the use legend and the highlight.
+   */
+  function recolour() {
+    const showUses = $('zone-uses').checked && uses.legend.length > 0;
+    for (const item of drawn) {
+      const o = item.object;
+      const host = hostColours?.[o.id];
+      const use = showUses && o.kind !== 'context' && o.kind !== 'opening'
+        ? uses.byZone.get(String(o.zone ?? o.metadata.zone)) : undefined;
+      item.color.set(host ?? use ?? baseColor(o));
+      item.batch.setColorAt(item.instance, item.color);
+    }
+    const legend = $('use-legend');
+    legend.hidden = !showUses;
+    legend.replaceChildren();
+    if (showUses) {
+      const title = document.createElement('b');
+      title.textContent = 'Zone uses';
+      legend.appendChild(title);
+      for (const entry of uses.legend) {
+        const row = document.createElement('div');
+        const swatch = document.createElement('i');
+        swatch.style.background = entry.colour;
+        row.append(swatch, entry.source);
+        legend.appendChild(row);
+      }
+    }
+    highlight(highlighted);
+  }
+  $('zone-uses').disabled = uses.legend.length === 0;
+  $('zone-uses').addEventListener('input', () => recolour());
   update();
   let highlighted: Drawn | undefined;
   let group: Drawn[] = [];
@@ -524,13 +603,10 @@ try {
   };
   fitView = includeContext => fit(includeContext ? contextBox : box);
   colourBy = colours => {
-    for (const item of drawn) {
-      const colour = colours?.[item.object.id];
-      item.color.set(colour === undefined ? baseColor(item.object) : colour);
-      item.batch.setColorAt(item.instance, item.color);
-    }
-    highlight(highlighted);
+    hostColours = colours;
+    recolour();
   };
+  if ($('zone-uses').checked) recolour();
   getView = () => ({position: camera.position.toArray() as Vec3, target: controls.target.toArray() as Vec3});
   $('objects').onchange = () => {
     const item = byId.get($('objects').value);
