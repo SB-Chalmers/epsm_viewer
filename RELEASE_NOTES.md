@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased)
 
+- On a narrow page, such as a phone, the control panel sits under the model instead of
+  beside it, and the legends shrink to fit (#46). The layout follows the width the
+  viewer is given, not the screen width, so it also works in a narrow notebook pane.
+  Below 640 px the model uses the full width; wider viewers look as before.
 - [Look at a building and its results](docs/view-a-building.md) is a researcher guide:
   a Core building in a notebook, colouring by a result, the zone uses of a mixed-use
   building, and the same viewer in Studio and other web apps. Its steps run as a test
