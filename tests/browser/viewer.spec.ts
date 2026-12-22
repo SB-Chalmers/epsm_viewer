@@ -389,3 +389,32 @@ test('zone uses are unavailable without zone-use assignments', async ({page}) =>
   await expect(page.locator('#viewer #zone-uses')).toBeDisabled();
   await page.evaluate(() => (window as any).viewer.dispose());
 });
+
+test('on a narrow host the panel sits under the model, and wide hosts keep it beside', async ({page}) => {
+  await page.goto('/tests/browser.html');
+  await page.waitForFunction(() => (window as any).ready);
+  const layout = async () => page.evaluate(() => {
+    const root = document.getElementById('viewer')!.firstElementChild!.shadowRoot!;
+    const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return {scene: box('#scene'), aside: box('aside')};
+  });
+  await page.evaluate(scene => (window as any).create(scene), sample());
+  const wide = await layout();
+  expect(wide.aside.left).toBeGreaterThanOrEqual(wide.scene.right - 1);
+  expect(wide.aside.width).toBe(350);
+  await page.evaluate(() => (window as any).viewer.dispose());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(scene => {
+    document.getElementById('viewer')!.style.width = '360px';
+    (window as any).create(scene);
+  }, sample());
+  await expect(page.locator('#viewer canvas')).toHaveCount(1);
+  const narrow = await layout();
+  expect(narrow.scene.width).toBeGreaterThanOrEqual(358);
+  expect(narrow.aside.top).toBeGreaterThanOrEqual(narrow.scene.bottom - 1);
+  expect(narrow.aside.width).toBeGreaterThanOrEqual(358);
+  const canvas = (await page.locator('#viewer canvas').boundingBox())!;
+  expect(canvas.width).toBeGreaterThanOrEqual(358);
+  await page.locator('#viewer').screenshot({path: 'test-results/narrow-viewer.png'});
+  await page.evaluate(() => (window as any).viewer.dispose());
+});
